@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1f3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HPD Prep">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Henderson Police Pre-Academy Prep — Weeks 1–3 Study Tool</title>
+<style>
+  :root{
+    --navy:#0b1f3a;
+    --navy2:#122a4d;
+    --gold:#c8a04d;
+    --gold-light:#e8cf8a;
+    --paper:#f6f4ee;
+    --ink:#1b1b1b;
+    --muted:#5b6472;
+    --green:#2e7d46;
+    --red:#a5312c;
+    --card:#ffffff;
+    --border:#d8d2c2;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:Georgia, "Times New Roman", serif;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  header{
+    background:linear-gradient(135deg,var(--navy),var(--navy2));
+    color:#fff;
+    padding:18px 24px;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    border-bottom:4px solid var(--gold);
+  }
+  header .badge{
+    width:52px;height:52px;border-radius:50%;
+    background:var(--gold);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:bold;color:var(--navy);font-size:20px;
+    flex-shrink:0;
+    font-family:Arial, sans-serif;
+  }
+  header h1{
+    margin:0;
+    font-size:20px;
+    letter-spacing:0.5px;
+  }
+  header p{
+    margin:2px 0 0;
+    font-size:13px;
+    color:var(--gold-light);
+    font-family:Arial, sans-serif;
+  }
+  nav{
+    display:flex;
+    background:var(--navy2);
+    border-bottom:2px solid var(--gold);
+    overflow-x:auto;
+  }
+  nav button{
+    font-family:Arial, sans-serif;
+    background:none;
+    border:none;
+    color:#cdd7e6;
+    padding:12px 20px;
+    font-size:14px;
+    cursor:pointer;
+    border-bottom:3px solid transparent;
+    white-space:nowrap;
+  }
+  nav button.active{
+    color:#fff;
+    border-bottom:3px solid var(--gold);
+    background:rgba(255,255,255,0.06);
+    font-weight:bold;
+  }
+  main{
+    max-width:1100px;
+    margin:0 auto;
+    padding:20px;
+  }
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .controls{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:12px 14px;
+    margin-bottom:16px;
+    font-family:Arial, sans-serif;
+    font-size:13px;
+  }
+  .controls label{display:flex;flex-direction:column;gap:4px;color:var(--muted);}
+  select, input[type="text"], input[type="number"]{
+    font-family:Arial, sans-serif;
+    padding:6px 8px;
+    border:1px solid var(--border);
+    border-radius:5px;
+    background:#fff;
+    font-size:13px;
+  }
+  button.btn{
+    font-family:Arial, sans-serif;
+    background:var(--navy);
+    color:#fff;
+    border:none;
+    padding:8px 14px;
+    border-radius:5px;
+    cursor:pointer;
+    font-size:13px;
+  }
+  button.btn:hover{background:var(--navy2);}
+  button.btn.gold{background:var(--gold);color:var(--navy);font-weight:bold;}
+  button.btn.gold:hover{background:var(--gold-light);}
+  button.btn.outline{background:#fff;color:var(--navy);border:1px solid var(--navy);}
+  button.btn.green{background:var(--green);}
+  button.btn.red{background:var(--red);}
+  button.btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+  .prepweek{font-family:Arial,sans-serif;font-size:19px;color:var(--navy);border-bottom:2px solid var(--gold);margin:22px 0 10px;padding-bottom:4px;}
+  .prepcard{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:16px;}
+  .prepcard h3{margin:0;color:var(--navy);}
+  .prepcard .sub{font-family:Arial,sans-serif;font-size:13px;color:var(--muted);margin:2px 0 10px;}
+  .prepcard h4{margin:18px 0 6px;color:var(--navy);font-family:Arial,sans-serif;font-size:13px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);padding-bottom:3px;}
+  .prepcard .note{font-family:Arial,sans-serif;font-size:13px;color:var(--muted);margin:4px 0;}
+  .prepterm{font-family:Arial,sans-serif;font-weight:bold;color:var(--navy);margin-top:12px;font-size:14px;}
+  .prepdef{margin:3px 0;font-size:14px;line-height:1.5;}
+  .recite .prepdef:not(.revealed){filter:blur(7px);cursor:pointer;user-select:none;}
+  table.preptbl{width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;margin:6px 0;}
+  table.preptbl th, table.preptbl td{border:1px solid var(--border);padding:5px 8px;text-align:left;}
+  table.preptbl th{background:var(--navy);color:#fff;}
+  table.preptbl td.k{font-weight:bold;color:var(--navy);background:#eef2fa;}
+  .checkrow{display:flex;gap:8px;align-items:flex-start;font-family:Arial,sans-serif;font-size:14px;margin:5px 0;}
+  .checkrow input{margin-top:3px;}
+  .srcnote{font-family:Arial,sans-serif;font-size:12px;color:var(--muted);background:#f1efe6;border-left:3px solid var(--gold);padding:8px 12px;margin-top:14px;}
+  .prepfoot{font-family:Arial,sans-serif;font-size:11px;color:var(--muted);text-align:center;margin-top:12px;letter-spacing:.5px;}
+  .audiobar{
+    font-family:Arial, sans-serif;font-size:13px;color:#fff;background:var(--navy);
+    padding:6px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  }
+  .audiobar label{display:inline-flex;align-items:center;gap:5px;}
+  .listenBtn{margin-top:8px;}
+  .listenBtn.playing{background:var(--gold);color:var(--navy);}
+  .chip-head{font-weight:bold;color:var(--navy);margin-bottom:6px;}
+  .chip-actions{font-weight:normal;font-size:12px;margin-left:8px;}
+  .chip-actions a{color:var(--navy);}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .chip{
+    display:inline-flex;flex-direction:row !important;align-items:center;gap:5px;
+    background:#fff;border:1px solid var(--border);border-radius:16px;
+    padding:4px 10px;cursor:pointer;color:var(--ink) !important;font-size:13px;
+  }
+  .chip:has(input:checked){background:var(--navy);color:#fff !important;border-color:var(--navy);}
+  h2.section-title{
+    font-size:22px;
+    color:var(--navy);
+    border-bottom:2px solid var(--gold);
+    padding-bottom:6px;
+    margin-top:0;
+  }
+  .intro-box{
+    background:#fff9e9;
+    border:1px solid var(--gold);
+    border-radius:8px;
+    padding:14px 16px;
+    margin-bottom:18px;
+    font-size:14px;
+    line-height:1.5;
+  }
+  table.weekTable{
+    width:100%;
+    border-collapse:collapse;
+    background:var(--card);
+    font-size:13px;
+    font-family:Arial, sans-serif;
+  }
+  table.weekTable th, table.weekTable td{
+    border:1px solid var(--border);
+    padding:8px 10px;
+    text-align:left;
+    vertical-align:top;
+  }
+  table.weekTable th{
+    background:var(--navy);
+    color:#fff;
+    position:sticky;
+    top:0;
+  }
+  table.weekTable tr:nth-child(even){background:#faf8f2;}
+  table.weekTable td.weeknum{
+    font-weight:bold;
+    color:var(--navy);
+    background:var(--gold-light);
+    text-align:center;
+    font-size:15px;
+  }
+  .tag{
+    display:inline-block;
+    background:var(--navy);
+    color:#fff;
+    font-size:11px;
+    padding:2px 6px;
+    border-radius:4px;
+    margin:1px 3px 1px 0;
+    font-family:Arial, sans-serif;
+  }
+  .tag.gold{background:var(--gold);color:var(--navy);}
+
+  /* Flashcards */
+  .card-wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:14px;
+  }
+  .flashcard{
+    width:100%;
+    max-width:640px;
+    min-height:220px;
+    background:var(--card);
+    border:2px solid var(--navy);
+    border-radius:14px;
+    box-shadow:0 4px 10px rgba(0,0,0,0.15);
+    padding:26px;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    position:relative;
+  }
+  .flashcard .cat{
+    position:absolute;top:10px;left:14px;
+    font-family:Arial, sans-serif;
+    font-size:11px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:1px;
+  }
+  .flashcard .weekmark{
+    position:absolute;top:10px;right:14px;
+    font-family:Arial, sans-serif;
+    font-size:11px;
+    color:var(--gold);
+    font-weight:bold;
+  }
+  .flashcard .front-text{
+    font-size:26px;
+    font-weight:bold;
+    color:var(--navy);
+  }
+  .flashcard .back-text{
+    font-size:15px;
+    line-height:1.55;
+    text-align:left;
+  }
+  .flashcard .hint{
+    font-family:Arial, sans-serif;
+    font-size:11px;
+    color:var(--muted);
+    margin-top:14px;
+  }
+  .flashcard ul{margin:6px 0 0 0;padding-left:20px;}
+  .card-actions{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  .progress-line{
+    font-family:Arial, sans-serif;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .score-pills{
+    display:flex;
+    gap:10px;
+    font-family:Arial, sans-serif;
+    font-size:13px;
+  }
+  .pill{padding:4px 10px;border-radius:12px;font-weight:bold;}
+  .pill.got{background:#e3f3e6;color:var(--green);}
+  .pill.miss{background:#fbe6e4;color:var(--red);}
+
+  /* Quiz */
+  .quiz-question{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:20px;
+    margin-bottom:14px;
+  }
+  .quiz-question .qcat{
+    font-family:Arial, sans-serif;
+    font-size:11px;
+    text-transform:uppercase;
+    color:var(--muted);
+    letter-spacing:1px;
+  }
+  .quiz-question .qtext{
+    font-size:18px;
+    font-weight:bold;
+    color:var(--navy);
+    margin:8px 0 14px;
+  }
+  .opt-btn{
+    display:block;
+    width:100%;
+    text-align:left;
+    font-family:Arial, sans-serif;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:10px 14px;
+    margin-bottom:8px;
+    cursor:pointer;
+    font-size:14px;
+  }
+  .opt-btn:hover{border-color:var(--navy);}
+  .opt-btn.correct{background:#e3f3e6;border-color:var(--green);font-weight:bold;}
+  .opt-btn.wrong{background:#fbe6e4;border-color:var(--red);}
+  .opt-btn:disabled{cursor:default;}
+  .quiz-summary{
+    background:var(--card);
+    border:2px solid var(--gold);
+    border-radius:10px;
+    padding:20px;
+    text-align:center;
+  }
+  .quiz-summary .bigscore{
+    font-size:42px;
+    font-weight:bold;
+    color:var(--navy);
+  }
+  .review-item{
+    border-top:1px solid var(--border);
+    padding:10px 0;
+    text-align:left;
+    font-size:13px;
+    font-family:Arial, sans-serif;
+  }
+  .review-item .rq{font-weight:bold;color:var(--navy);}
+  .review-item .ra-correct{color:var(--green);}
+  .review-item .ra-wrong{color:var(--red);text-decoration:line-through;}
+
+  /* Reference */
+  .ref-item{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:12px 16px;
+    margin-bottom:10px;
+  }
+  .ref-item h3{
+    margin:0 0 4px;
+    color:var(--navy);
+    font-size:16px;
+  }
+  .ref-item .meta{
+    font-family:Arial, sans-serif;
+    font-size:11px;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .ref-item ul{margin:4px 0;padding-left:20px;font-size:14px;line-height:1.5;}
+  .ref-item p{margin:4px 0;font-size:14px;line-height:1.55;}
+  .no-results{color:var(--muted);font-family:Arial, sans-serif;padding:20px;text-align:center;}
+  footer{
+    text-align:center;
+    font-family:Arial, sans-serif;
+    font-size:12px;
+    color:var(--muted);
+    padding:24px 0 40px;
+  }
+  .disclaimer{
+    font-family:Arial, sans-serif;
+    font-size:11.5px;
+    color:var(--muted);
+    background:#f1efe6;
+    border-left:3px solid var(--gold);
+    padding:8px 12px;
+    margin:10px 0 16px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">HPD</div>
+  <div>
+    <h1>Henderson Police Pre-Academy Prep</h1>
+    <p>Recruit Handouts · Weeks 1–3 · Interactive Study Tool (unofficial)</p>
+  </div>
+</header>
+
+<nav>
+  <button data-panel="guide" class="active">Study Guide</button>
+  <button data-panel="prep">Prep Sessions</button>
+  <button data-panel="flash">Flashcards</button>
+  <button data-panel="quiz">Quiz</button>
+  <button data-panel="ref">Reference</button>
+</nav>
+<div id="audioBar" class="audiobar">
+  🔊 Read-aloud for verbatim definitions:
+  <label>Say <select id="audAddr"><option value="Sir">Sir</option><option value="Ma'am">Ma'am</option></select></label>
+  <label>Speed <select id="audRate"><option value="0.7">Slow</option><option value="0.9" selected>Normal</option><option value="1.1">Fast</option></select></label>
+</div>
+
+<main>
+
+  <!-- STUDY GUIDE -->
+  <section id="guide" class="panel active">
+    <h2 class="section-title">Weekly Study Guide</h2>
+    <div class="intro-box">
+      <strong>Pre-Academy Study Assignments</strong> (verbatim definitions, 400 codes, phonetic alphabet) from the Week 1–3 recruit handouts. Each week builds on the last — keep reviewing earlier weeks as you add new material.
+      <br><br>
+      Verbatim definitions are memorized word-for-word and begin and end with <strong>"Sir"</strong> or <strong>"Ma'am."</strong> Study 400 codes in both directions: code → meaning and meaning → code.
+    </div>
+    <div class="disclaimer">Unofficial study aid made by a recruit. Not produced, reviewed or endorsed by the Henderson Police Department. Always verify wording against current HPD-approved materials.</div>
+    <div class="controls">
+      <label>Jump to week
+        <select id="guideWeekJump">
+          <option value="">— select —</option>
+        </select>
+      </label>
+    </div>
+    <div id="guideContent"></div>
+  </section>
+
+  <!-- PREP SESSIONS -->
+  <section id="prep" class="panel">
+    <h2 class="section-title">Pre-Academy Preparation Sessions</h2>
+    <div class="intro-box">
+      Recruit handouts transcribed by week. Tap <strong>Recite mode</strong> to blur the definitions and test yourself from memory (tap a blurred definition to reveal it). Your checkbox ticks are saved on this device.
+    </div>
+    <div id="prepContent"></div>
+  </section>
+
+  <!-- FLASHCARDS -->
+  <section id="flash" class="panel">
+    <h2 class="section-title">Flashcards</h2>
+    <div class="controls" style="flex-direction:column;align-items:stretch;">
+      <div>
+        <div class="chip-head">Categories <span class="chip-actions"><a href="#" id="fcCatAll">All</a> · <a href="#" id="fcCatNone">None</a></span></div>
+        <div class="chips" id="fcCatChips">
+          <label class="chip"><input type="checkbox" value="verbatim" checked> Verbatim Definitions</label>
+          <label class="chip"><input type="checkbox" value="code400" checked> 400 Codes</label>
+          <label class="chip"><input type="checkbox" value="phonetic" checked> Phonetic Alphabet</label>
+        </div>
+      </div>
+      <div>
+        <div class="chip-head">Weeks <span class="chip-actions"><a href="#" id="fcWkAll">All</a> · <a href="#" id="fcWkNone">None</a></span></div>
+        <div class="chips" id="fcWeekChips"></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+        <label>Direction
+          <select id="fcDir">
+            <option value="fwd">Term/code → meaning</option>
+            <option value="rev">Meaning → term/code</option>
+            <option value="both">Both directions</option>
+          </select>
+        </label>
+        <label>Order
+          <select id="fcOrder">
+            <option value="inorder">In order</option>
+            <option value="shuffle">Shuffled</option>
+          </select>
+        </label>
+        <label>Show
+          <select id="fcShow">
+            <option value="all">All selected cards</option>
+            <option value="todo">Not yet known (new + missed)</option>
+            <option value="missed">Missed only</option>
+            <option value="known">Known only (review)</option>
+          </select>
+        </label>
+        <button class="btn gold" id="fcStart">Build deck</button>
+        <button class="btn outline" id="fcReset">Reset my progress</button>
+        <span class="progress-line" id="fcCount"></span>
+      </div>
+    </div>
+    <div id="fcArea"></div>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="quiz" class="panel">
+    <h2 class="section-title">Quiz Mode</h2>
+    <div class="controls" id="quizSetup">
+      <label>Category
+        <select id="qzCategory">
+          <option value="mixed">Mixed</option>
+          <option value="verbatim">Verbatim Definitions</option>
+          <option value="code400">400 Codes</option>
+          <option value="phonetic">Phonetic Alphabet</option>
+        </select>
+      </label>
+      <label>Direction
+        <select id="qzDir">
+          <option value="both">Both directions</option>
+          <option value="fwd">Term/code → meaning</option>
+          <option value="rev">Meaning → term/code</option>
+        </select>
+      </label>
+      <label>Week scope
+        <select id="qzWeekScope"></select>
+      </label>
+      <label>Questions
+        <select id="qzCount">
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="9999">Max</option>
+        </select>
+      </label>
+      <button class="btn gold" id="qzStart">Start quiz</button>
+    </div>
+    <div id="qzHistory"></div>
+    <div id="qzArea"></div>
+  </section>
+
+  <!-- REFERENCE -->
+  <section id="ref" class="panel">
+    <h2 class="section-title">Reference Browser</h2>
+    <div class="controls">
+      <label>Search
+        <input type="text" id="refSearch" placeholder="e.g. arrest, 415, Ocean...">
+      </label>
+      <label>Category
+        <select id="refCategory">
+          <option value="all">All</option>
+          <option value="verbatim">Verbatim Definitions</option>
+          <option value="code400">400 Codes</option>
+          <option value="phonetic">Phonetic Alphabet</option>
+        </select>
+      </label>
+      <label>Week
+        <select id="refWeekScope"></select>
+      </label>
+    </div>
+    <div id="refContent"></div>
+  </section>
+
+</main>
+
+<footer>
+  Unofficial recruit study aid built from the Henderson Police Pre-Academy Preparation recruit handouts (Sessions 1–3). Not affiliated with or endorsed by the Henderson Police Department or the City of Henderson. Verify all wording against current HPD-approved materials before an inspection.
+</footer>
+
+<script>
+/* =========================================================
+   DATA — transcribed from the Pre-Academy recruit handouts
+   ========================================================= */
+const NUM_WEEKS = 3;
+
+const WEEK_META = [
+  {n:1, title:"Orientation and foundations", codes:"401 – 405", phonetics:""},
+  {n:2, title:"Criminal intent · Department phonetic alphabet", codes:"406 – 410R", phonetics:"A – Z (full department alphabet)"},
+  {n:3, title:"Corpus delicti · Prima facie case", codes:"411 – 416A", phonetics:""},
+];
+
+const VERBATIMS = [
+ {term:"ARREST", def:"The taking of a person into custody in a case and in the manner authorized by law. An arrest may be made by a peace officer or by a private person.", week:1},
+ {term:"CRIME", def:"A crime is an act or omission forbidden by law, punishable upon conviction by death, imprisonment, fine or other penal discipline.", week:1},
+ {term:"PROBABLE CAUSE", def:"Probable cause exists when the facts and circumstances known to the officer would warrant a prudent person in believing that a crime had been committed and that the accused has committed it.", week:1},
+ {term:"REASONABLE SUSPICION", def:"Specific, articulable rational facts causing an officer to believe a person's activity is related to a crime that has occurred, is occurring, or is about to occur.", week:1},
+ {term:"ELEMENTS OF A CRIME", def:"In every crime or public offense, there must exist a union or joint operation of act and intention or criminal negligence.", week:2},
+ {term:"INTENT", def:"Intention is manifested by the circumstances connected to the perpetration of the offense and the sound mind and discretion of the person accused.", week:2},
+ {term:"CORPUS DELICTI", def:"The substantial and fundamental facts necessary to prove the commission of a specific crime or offense.", week:3},
+ {term:"PRIMA FACIE CASE", def:"Legally sufficient to establish a fact or a case unless disproved.", week:3},
+];
+
+const CODES400 = [
+ // Week 1 — Session 1
+ ["401","Accident",1],["401A","Accident Hit & Run",1],["401B","Accident with Injury",1],["401C","Accident Private Property",1],
+ ["402","Fire",1],["402B","Arson",1],
+ ["404","Unknown Problem",1],["404A","911 Disconnect",1],
+ ["405","Suicide",1],
+ // Week 2 — Session 2
+ ["406","Burglary",2],["406A","Burglary Alarm",2],["406H","Hot Prowl",2],["406Z","Burglary Attempt",2],
+ ["407","Robbery",2],["407A","Robbery Alarm",2],["407B","B-Pack/Tower Alarm",2],["407E","ESP Robbery Alarm",2],["407Z","Robbery Attempt",2],
+ ["408","Drunk",2],["409","Impaired Driver",2],["410","Reckless Driving",2],["410R","Road Rage",2],
+ // Week 3 — Session 3
+ ["411","Stolen Vehicle",3],["411A","Recovered Stolen Vehicle",3],["411B","Bait Car Activation",3],["411P","Stolen License Plate(s)",3],["411Z","Stolen Vehicle Attempt",3],
+ ["412A","Repossessed Vehicle",3],["412B","Abandoned Vehicle",3],["412C","Disabled Vehicle",3],
+ ["413","Subject with Gun",3],["413A","Subject with Knife",3],["413B","Subject with Other Weapon",3],
+ ["414","Grand Larceny",3],["414A","Petit Larceny",3],["414B","Theft from a Vehicle",3],["414C","Theft from a Person",3],["414S","Petit Larceny – Security Report",3],["414Z","Larceny Attempt",3],
+ ["415","Assault/Battery",3],["415A","Assault/Battery w/Gun",3],["415B","Assault/Battery w/Knife",3],["415C","Assault/Battery w/Other Weapon",3],["415D","Domestic Battery",3],["415E","Battery on Officer",3],
+ ["416","Fight",3],["416A","Juvenile Disturbance",3],
+].map(([code,desc,week])=>({code,desc,week}));
+
+// Department phonetic alphabet (not NATO) — assigned in Session 2
+const PHONETICS = [
+ ["A","ADAM"],["B","BAKER"],["C","CHARLIE"],["D","DAVID"],["E","EDWARD"],["F","FRANK"],["G","GEORGE"],["H","HENRY"],["I","IDA"],
+ ["J","JOHN"],["K","KING"],["L","LINCOLN"],["M","MARY"],["N","NORA"],["O","OCEAN"],["P","PAUL"],["Q","QUEEN"],["R","ROBERT"],
+ ["S","SAM"],["T","TOM"],["U","UNION"],["V","VICTOR"],["W","WILLIAM"],["X","X-RAY"],["Y","YELLOW"],["Z","ZEBRA"],
+].map(([letter,word])=>({letter,word,week:2}));
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+function pick(arr,n){ return shuffle(arr).slice(0,n); }
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function highlightMatch(text, q){
+  if(!q) return escapeHtml(text);
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if(idx===-1) return escapeHtml(text);
+  return escapeHtml(text.slice(0,idx)) + "<mark>" + escapeHtml(text.slice(idx,idx+q.length)) + "</mark>" + escapeHtml(text.slice(idx+q.length));
+}
+function listenBtn(text){ return `<button class="btn outline listenBtn" data-say="${escapeHtml(text)}">🔊 Listen</button>`; }
+
+// Unified pool: {category, catLabel, week, front, backHtml, plainBack}
+function buildPool(category){
+  const pool = [];
+  if(category==="all" || category==="verbatim"){
+    VERBATIMS.forEach(v=>pool.push({category:"verbatim",catLabel:"Verbatim Definition",week:v.week,front:v.term,backHtml:`<p>${escapeHtml(v.def)}</p>${listenBtn(v.def)}`,plainBack:v.def}));
+  }
+  if(category==="all" || category==="code400"){
+    CODES400.forEach(c=>pool.push({category:"code400",catLabel:"400 Code",week:c.week,front:c.code,backHtml:`<p>${escapeHtml(c.desc)}</p>`,plainBack:c.desc}));
+  }
+  if(category==="all" || category==="phonetic"){
+    PHONETICS.forEach(p=>pool.push({category:"phonetic",catLabel:"Phonetic Alphabet",week:p.week,front:p.letter,backHtml:`<p>${escapeHtml(p.word)}</p>`,plainBack:p.word}));
+  }
+  return pool;
+}
+
+// Turn a pool item into a card for a given direction ("fwd" or "rev")
+function orient(item, dir){
+  if(dir!=="rev") return Object.assign({dir:"fwd"}, item);
+  const isVerb = item.category==="verbatim";
+  return Object.assign({}, item, {
+    dir:"rev",
+    catLabel: item.catLabel + " · reverse",
+    front: item.plainBack,
+    frontLong: isVerb,
+    backHtml: `<p style="font-size:22px;font-weight:bold;color:var(--navy);text-align:center;">${escapeHtml(item.front)}</p>` + (isVerb ? listenBtn(item.plainBack) : ""),
+    plainBack: item.front
+  });
+}
+function orientAll(pool, dir){
+  if(dir==="both") return pool.map(i=>orient(i,"fwd")).concat(pool.map(i=>orient(i,"rev")));
+  return pool.map(i=>orient(i,dir));
+}
+
+function weekMatches(itemWeek, scope){
+  if(scope==="all") return true;
+  if(scope.startsWith("week-")) return itemWeek===Number(scope.split("-")[1]);
+  if(scope.startsWith("upto-")) return itemWeek<=Number(scope.split("-")[1]);
+  return true;
+}
+
+function populateWeekSelect(sel){
+  sel.innerHTML = "";
+  const optAll = document.createElement("option");
+  optAll.value="all"; optAll.textContent="All "+NUM_WEEKS+" weeks";
+  sel.appendChild(optAll);
+  for(let i=1;i<=NUM_WEEKS;i++){
+    const o = document.createElement("option");
+    o.value = "week-"+i; o.textContent = "Week "+i+" only";
+    sel.appendChild(o);
+  }
+  for(let i=2;i<=NUM_WEEKS;i++){
+    const o = document.createElement("option");
+    o.value = "upto-"+i; o.textContent = "Weeks 1–"+i+" (cumulative)";
+    sel.appendChild(o);
+  }
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+document.querySelectorAll("nav button").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    stopSpeech();
+    document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.panel).classList.add("active");
+  });
+});
+
+/* =========================================================
+   STUDY GUIDE
+   ========================================================= */
+function renderGuide(){
+  const jump = document.getElementById("guideWeekJump");
+  jump.innerHTML = '<option value="">— select —</option>' + WEEK_META.map(w=>`<option value="w${w.n}">Week ${w.n}</option>`).join("");
+  let html = "";
+  WEEK_META.forEach(w=>{
+    const n = w.n;
+    const verb = VERBATIMS.filter(v=>v.week===n).map(v=>v.term);
+    const codes = CODES400.filter(c=>c.week===n).map(c=>c.code);
+    const phon = PHONETICS.filter(p=>p.week===n).map(p=>p.letter+" – "+p.word);
+    const s = PREP_SESSIONS.find(x=>x.week===n);
+    html += `<div class="ref-item" id="w${n}">
+      <h3>Week ${n} — ${escapeHtml(w.title)}</h3>
+      <div class="meta">400 codes: ${w.codes || "—"}${w.phonetics ? " · Phonetics: "+w.phonetics : ""}</div>
+      ${verb.length? `<p><strong>Verbatim Definitions:</strong> ${verb.map(t=>`<span class="tag gold">${escapeHtml(t)}</span>`).join(" ")}</p>`:""}
+      ${codes.length? `<p><strong>400 Codes due this week (${codes.length}):</strong> ${codes.map(t=>`<span class="tag">${escapeHtml(t)}</span>`).join(" ")}</p>`:""}
+      ${phon.length? `<p><strong>Phonetic Alphabet due this week:</strong> ${phon.map(t=>`<span class="tag gold">${escapeHtml(t)}</span>`).join(" ")}</p>`:""}
+      ${s && s.drill ? `<p><strong>Drill & Knowledge Review:</strong></p><ul>${s.drill.map(d=>`<li>${escapeHtml(d)}</li>`).join("")}</ul>`:""}
+      ${n>1? `<p class="disclaimer" style="margin:6px 0 0;">Keep reviewing everything from Week${n>2?"s 1–"+(n-1):" 1"}.</p>`:""}
+      <button class="btn outline" style="margin-top:8px;" data-open-prep="prep-${s?s.id:""}">Open Session ${n} handout ▶</button>
+    </div>`;
+  });
+  document.getElementById("guideContent").innerHTML = html;
+  jump.onchange = ()=>{ if(jump.value) document.getElementById(jump.value).scrollIntoView({behavior:"smooth", block:"start"}); };
+  document.getElementById("guideContent").addEventListener("click", e=>{
+    const b = e.target.closest && e.target.closest("[data-open-prep]");
+    if(!b) return;
+    document.querySelector('nav button[data-panel="prep"]').click();
+    const t = document.getElementById(b.dataset.openPrep);
+    if(t) t.scrollIntoView({behavior:"smooth", block:"start"});
+  });
+}
+
+/* =========================================================
+   SAVED PROGRESS + READ-ALOUD
+   ========================================================= */
+// Separate key from the Class 15 tool so the two apps never overwrite each other
+const STORE_KEY = "hpdPrepStudyV1";
+let store = {cards:{}, settings:null, quiz:[], audio:{addr:"Sir", rate:"0.9"}, prep:{}};
+try{
+  const raw = localStorage.getItem(STORE_KEY);
+  if(raw){ const p = JSON.parse(raw); store = {cards:p.cards||{}, settings:p.settings||null, quiz:p.quiz||[], audio:p.audio||{addr:"Sir", rate:"0.9"}, prep:p.prep||{}}; }
+}catch(e){}
+function saveStore(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(store)); }catch(e){} }
+
+const TTS_OK = typeof window!=="undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance!=="undefined";
+function stopSpeech(){
+  if(TTS_OK) window.speechSynthesis.cancel();
+  document.querySelectorAll(".listenBtn.playing").forEach(b=>{b.classList.remove("playing"); b.textContent="🔊 Listen";});
+}
+function speakDefinition(text, btn){
+  if(!TTS_OK) return;
+  const wasPlaying = btn && btn.classList.contains("playing");
+  stopSpeech();
+  if(wasPlaying) return;
+  const addr = document.getElementById("audAddr").value;
+  const u = new SpeechSynthesisUtterance(addr + ". " + text + " " + addr + ".");
+  u.rate = Number(document.getElementById("audRate").value);
+  u.lang = "en-US";
+  const v = window.speechSynthesis.getVoices().find(x=>/^en[-_]US/i.test(x.lang)) || null;
+  if(v) u.voice = v;
+  u.onend = u.onerror = ()=>{ if(btn){btn.classList.remove("playing"); btn.textContent="🔊 Listen";} };
+  if(btn){ btn.classList.add("playing"); btn.textContent="⏹ Stop"; }
+  window.speechSynthesis.speak(u);
+}
+(function(){
+  const bar = document.getElementById("audioBar");
+  if(!TTS_OK){ bar.style.display="none"; return; }
+  document.getElementById("audAddr").value = store.audio.addr;
+  document.getElementById("audRate").value = store.audio.rate;
+  const save = ()=>{ store.audio = {addr:document.getElementById("audAddr").value, rate:document.getElementById("audRate").value}; saveStore(); };
+  document.getElementById("audAddr").addEventListener("change", save);
+  document.getElementById("audRate").addEventListener("change", save);
+  document.addEventListener("click", e=>{
+    const b = e.target.closest && e.target.closest(".listenBtn");
+    if(b) speakDefinition(b.dataset.say, b);
+  });
+})();
+
+/* =========================================================
+   FLASHCARDS
+   ========================================================= */
+function cardKey(item){ return item.category+"|"+(item.dir||"fwd")+"|"+String(item.front).slice(0,40); }
+function cardStatus(item){
+  const r = store.cards[cardKey(item)];
+  if(!r) return "new";
+  return r.last==="got" ? "known" : "missed";
+}
+function recordResult(item, got){
+  const k = cardKey(item);
+  const r = store.cards[k] || {g:0,m:0,last:null};
+  if(got) r.g++; else r.m++;
+  r.last = got ? "got" : "miss";
+  store.cards[k] = r;
+  saveStore();
+}
+function saveSettings(){
+  store.settings = {
+    cats:[...document.querySelectorAll("#fcCatChips input:checked")].map(c=>c.value),
+    weeks:[...document.querySelectorAll("#fcWeekChips input:checked")].map(c=>c.value),
+    dir:document.getElementById("fcDir").value,
+    order:document.getElementById("fcOrder").value,
+    show:document.getElementById("fcShow").value
+  };
+  saveStore();
+}
+
+let fcDeck = [], fcIndex = 0, fcFlipped = false, fcScore = {got:0, miss:0};
+
+function renderFlashcardArea(){
+  stopSpeech();
+  const area = document.getElementById("fcArea");
+  if(fcDeck.length===0){
+    area.innerHTML = `<p class="no-results">Choose categories, weeks and a direction above, then click "Build deck" to start.</p>`;
+    return;
+  }
+  const item = fcDeck[fcIndex];
+  const st = cardStatus(item);
+  const stLabel = {new:"New", known:"Known", missed:"Missed last time"}[st];
+  const knownCount = fcDeck.filter(d=>cardStatus(d)==="known").length;
+  const frontStyle = item.frontLong ? ' style="font-size:16px;font-weight:normal;line-height:1.55;text-align:left;"' : "";
+  area.innerHTML = `
+    <div class="card-wrap">
+      <div class="progress-line">Card ${fcIndex+1} of ${fcDeck.length} · Status: <strong>${stLabel}</strong> · Known in this deck: ${knownCount}/${fcDeck.length}</div>
+      <div class="flashcard" id="fcCardEl">
+        <span class="cat">${escapeHtml(item.catLabel)}</span>
+        <span class="weekmark">${item.week? "Week "+item.week : ""}</span>
+        ${fcFlipped
+          ? `<div class="back-text">${item.backHtml}</div><div class="hint">Click card to flip back</div>`
+          : `<div class="front-text"${frontStyle}>${escapeHtml(item.front)}</div><div class="hint">Click card to reveal answer</div>`
+        }
+      </div>
+      <div class="card-actions">
+        <button class="btn outline" id="fcPrev">◀ Prev</button>
+        <button class="btn red" id="fcMiss">✕ Missed it</button>
+        <button class="btn green" id="fcGot">✓ Got it</button>
+        <button class="btn outline" id="fcNext">Next ▶</button>
+      </div>
+      <div class="score-pills">
+        <span class="pill got">Got it: ${fcScore.got}</span>
+        <span class="pill miss">Missed: ${fcScore.miss}</span>
+      </div>
+    </div>`;
+  const next = ()=>{ fcIndex = (fcIndex+1)%fcDeck.length; fcFlipped=false; renderFlashcardArea(); };
+  document.getElementById("fcCardEl").addEventListener("click", e=>{
+    if(e.target.closest && e.target.closest(".listenBtn")) return;
+    stopSpeech(); fcFlipped = !fcFlipped; renderFlashcardArea();
+  });
+  document.getElementById("fcPrev").addEventListener("click", ()=>{ fcIndex = (fcIndex-1+fcDeck.length)%fcDeck.length; fcFlipped=false; renderFlashcardArea(); });
+  document.getElementById("fcNext").addEventListener("click", next);
+  document.getElementById("fcGot").addEventListener("click", ()=>{ fcScore.got++; recordResult(item, true); next(); });
+  document.getElementById("fcMiss").addEventListener("click", ()=>{ fcScore.miss++; recordResult(item, false); next(); });
+}
+
+(function(){
+  const box = document.getElementById("fcWeekChips");
+  for(let i=1;i<=NUM_WEEKS;i++){
+    const l = document.createElement("label");
+    l.className = "chip";
+    l.innerHTML = `<input type="checkbox" value="${i}" checked> Week ${i}`;
+    box.appendChild(l);
+  }
+})();
+function setChecks(sel, val){ document.querySelectorAll(sel).forEach(c=>c.checked = val); updateFcCount(); }
+function fcSelection(){
+  const cats = [...document.querySelectorAll("#fcCatChips input:checked")].map(c=>c.value);
+  const weeks = [...document.querySelectorAll("#fcWeekChips input:checked")].map(c=>Number(c.value));
+  let pool = [];
+  cats.forEach(c=>{ pool = pool.concat(buildPool(c)); });
+  pool = pool.filter(item => weeks.includes(item.week));
+  pool = orientAll(pool, document.getElementById("fcDir").value);
+  const show = document.getElementById("fcShow").value;
+  if(show==="todo") pool = pool.filter(i=>cardStatus(i)!=="known");
+  else if(show==="missed") pool = pool.filter(i=>cardStatus(i)==="missed");
+  else if(show==="known") pool = pool.filter(i=>cardStatus(i)==="known");
+  return pool;
+}
+function updateFcCount(){
+  document.getElementById("fcCount").textContent = fcSelection().length + " cards selected";
+  saveSettings();
+}
+(function(){
+  const s = store.settings;
+  if(!s) return;
+  document.querySelectorAll("#fcCatChips input").forEach(c=>c.checked = s.cats.includes(c.value));
+  document.querySelectorAll("#fcWeekChips input").forEach(c=>c.checked = s.weeks.includes(c.value));
+  if(s.dir) document.getElementById("fcDir").value = s.dir;
+  document.getElementById("fcOrder").value = s.order;
+  document.getElementById("fcShow").value = s.show;
+})();
+["fcShow","fcOrder","fcDir"].forEach(id=>document.getElementById(id).addEventListener("change", updateFcCount));
+document.getElementById("fcReset").addEventListener("click", ()=>{
+  if(confirm("Erase all saved flashcard and quiz progress on this device?")){
+    store.cards = {}; store.quiz = [];
+    saveStore();
+    fcDeck = []; renderFlashcardArea(); updateFcCount(); renderQuizHistory();
+  }
+});
+document.getElementById("fcCatAll").addEventListener("click", e=>{e.preventDefault(); setChecks("#fcCatChips input", true);});
+document.getElementById("fcCatNone").addEventListener("click", e=>{e.preventDefault(); setChecks("#fcCatChips input", false);});
+document.getElementById("fcWkAll").addEventListener("click", e=>{e.preventDefault(); setChecks("#fcWeekChips input", true);});
+document.getElementById("fcWkNone").addEventListener("click", e=>{e.preventDefault(); setChecks("#fcWeekChips input", false);});
+document.querySelectorAll("#flash input[type=checkbox]").forEach(c=>c.addEventListener("change", updateFcCount));
+updateFcCount();
+
+document.getElementById("fcStart").addEventListener("click", ()=>{
+  let pool = fcSelection();
+  if(document.getElementById("fcOrder").value==="shuffle") pool = shuffle(pool);
+  fcDeck = pool; fcIndex = 0; fcFlipped = false; fcScore = {got:0, miss:0};
+  renderFlashcardArea();
+});
+
+/* =========================================================
+   QUIZ
+   ========================================================= */
+let quizQuestions = [], quizIndex = 0, quizScore = 0, quizAnswered = [];
+
+function makeMCQ(pool, item){
+  // distractors from the same category (and same direction), fallback to whole pool
+  const sameCat = pool.filter(p=>p.category===item.category && p.dir===item.dir && p.plainBack!==item.plainBack);
+  let distractors = pick(sameCat, 3);
+  if(distractors.length<3){
+    const rest = pool.filter(p=>p.dir===item.dir && p.plainBack!==item.plainBack && !distractors.includes(p));
+    distractors = distractors.concat(pick(rest, 3-distractors.length));
+  }
+  const options = shuffle([{text:item.plainBack, correct:true}].concat(distractors.map(d=>({text:d.plainBack, correct:false}))));
+  let qtext;
+  if(item.dir==="rev"){
+    qtext = item.category==="code400" ? `Which code means "${item.front}"?`
+          : item.category==="phonetic" ? `Which letter is "${item.front}"?`
+          : `Which term has this definition: "${item.front}"`;
+  } else {
+    qtext = item.category==="code400" ? `What does code ${item.front} mean?`
+          : item.category==="phonetic" ? `What is the department phonetic for "${item.front}"?`
+          : `What is the verbatim definition of ${item.front}?`;
+  }
+  return { qtext, qcat: item.catLabel + (item.week? " · Week "+item.week : ""), options };
+}
+
+function buildQuizQuestions(category, dir, scope, count){
+  const base = buildPool(category==="mixed" ? "all" : category).filter(item=>weekMatches(item.week, scope));
+  const pool = orientAll(base, dir);
+  let chosen;
+  if(dir==="both"){
+    // pick items, then a random direction for each, so the same item isn't asked twice
+    chosen = pick(base, Math.min(count, base.length)).map(i=>orient(i, Math.random()<0.5?"fwd":"rev"));
+  } else {
+    chosen = pick(pool, Math.min(count, pool.length));
+  }
+  return chosen.map(item=>Object.assign({}, makeMCQ(pool,item), {ref:item}));
+}
+
+function renderQuizHistory(){
+  const el = document.getElementById("qzHistory");
+  if(!el) return;
+  const h = store.quiz.slice(-5).reverse();
+  if(!h.length){ el.innerHTML = ""; return; }
+  const best = Math.max(...store.quiz.map(r=>Math.round(100*r.score/r.total)));
+  el.innerHTML = `<div class="disclaimer" style="margin-top:0;"><strong>Your recent quizzes</strong> (best: ${best}%)<br>` +
+    h.map(r=>`${new Date(r.date).toLocaleDateString()} — ${r.score}/${r.total} (${Math.round(100*r.score/r.total)}%) · ${escapeHtml(r.cat)}`).join("<br>") + `</div>`;
+}
+function renderQuiz(){
+  const area = document.getElementById("qzArea");
+  renderQuizHistory();
+  if(quizQuestions.length===0){
+    area.innerHTML = `<p class="no-results">Set your options above and click "Start quiz."</p>`;
+    return;
+  }
+  if(quizIndex >= quizQuestions.length){
+    const missed = quizAnswered.filter(a=>!a.correct);
+    area.innerHTML = `
+      <div class="quiz-summary">
+        <div class="bigscore">${quizScore} / ${quizQuestions.length}</div>
+        <p>Score: ${Math.round(100*quizScore/quizQuestions.length)}%</p>
+        <button class="btn gold" id="qzRestart">Take another quiz</button>
+      </div>
+      ${missed.length ? `<h3 style="font-family:Arial, sans-serif;color:var(--navy);margin-top:20px;">Review missed questions</h3>` + missed.map(m=>`
+        <div class="review-item">
+          <div class="rq">${escapeHtml(m.qtext)}</div>
+          <div>Your answer: <span class="ra-wrong">${escapeHtml(m.chosen)}</span></div>
+          <div>Correct answer: <span class="ra-correct">${escapeHtml(m.correctText)}</span></div>
+        </div>`).join("") : `<p class="no-results">Perfect score — nice work.</p>`}`;
+    document.getElementById("qzRestart").addEventListener("click", ()=>{
+      quizQuestions=[]; quizIndex=0; quizScore=0; quizAnswered=[]; renderQuiz();
+    });
+    return;
+  }
+  const q = quizQuestions[quizIndex];
+  area.innerHTML = `
+    <div class="quiz-question">
+      <div class="qcat">${escapeHtml(q.qcat)} · Question ${quizIndex+1} of ${quizQuestions.length}</div>
+      <div class="qtext">${escapeHtml(q.qtext)}</div>
+      <div id="qzOptions">
+        ${q.options.map((o,i)=>`<button class="opt-btn" data-i="${i}">${escapeHtml(o.text)}</button>`).join("")}
+      </div>
+    </div>`;
+  document.querySelectorAll("#qzOptions .opt-btn").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const i = Number(btn.dataset.i);
+      const chosenOpt = q.options[i];
+      const correctOpt = q.options.find(o=>o.correct);
+      document.querySelectorAll("#qzOptions .opt-btn").forEach((b,bi)=>{
+        b.disabled = true;
+        if(q.options[bi].correct) b.classList.add("correct");
+        else if(bi===i) b.classList.add("wrong");
+      });
+      const correct = chosenOpt.correct;
+      if(correct) quizScore++;
+      quizAnswered.push({qtext:q.qtext, chosen:chosenOpt.text, correctText:correctOpt.text, correct});
+      if(q.ref) recordResult(q.ref, correct);
+      if(quizAnswered.length===quizQuestions.length){
+        const catSel = document.getElementById("qzCategory");
+        store.quiz.push({date:new Date().toISOString(), score:quizScore, total:quizQuestions.length, cat:catSel.options[catSel.selectedIndex].text});
+        store.quiz = store.quiz.slice(-20);
+        saveStore();
+      }
+      setTimeout(()=>{ quizIndex++; renderQuiz(); }, correct ? 900 : 1800);
+    });
+  });
+}
+
+document.getElementById("qzStart").addEventListener("click", ()=>{
+  quizQuestions = buildQuizQuestions(
+    document.getElementById("qzCategory").value,
+    document.getElementById("qzDir").value,
+    document.getElementById("qzWeekScope").value,
+    Number(document.getElementById("qzCount").value));
+  quizIndex = 0; quizScore = 0; quizAnswered = [];
+  renderQuiz();
+});
+
+/* =========================================================
+   REFERENCE
+   ========================================================= */
+function renderReference(){
+  const q = document.getElementById("refSearch").value.trim().toLowerCase();
+  const cat = document.getElementById("refCategory").value;
+  const scope = document.getElementById("refWeekScope").value;
+  const pool = buildPool(cat).filter(item=>weekMatches(item.week, scope));
+  const filtered = q ? pool.filter(item=>item.front.toLowerCase().includes(q) || item.plainBack.toLowerCase().includes(q)) : pool;
+  const content = document.getElementById("refContent");
+  if(filtered.length===0){
+    content.innerHTML = `<p class="no-results">No matches. Try a different search term or category.</p>`;
+    return;
+  }
+  content.innerHTML = filtered.map(item=>`
+    <div class="ref-item">
+      <div class="meta">${item.catLabel}${item.week? " · Week "+item.week : ""}</div>
+      <h3>${highlightMatch(item.front,q)}</h3>
+      ${item.backHtml}
+    </div>`).join("");
+}
+document.getElementById("refSearch").addEventListener("input", renderReference);
+document.getElementById("refCategory").addEventListener("change", renderReference);
+document.getElementById("refWeekScope").addEventListener("change", renderReference);
+
+/* =========================================================
+   PRE-ACADEMY PREP SESSIONS (transcribed from recruit handouts)
+   ========================================================= */
+const PREP_SESSIONS = [
+ {
+  id:"s1", week:1,
+  title:"Recruit Handout — Session 1",
+  subtitle:"Week 1 • Orientation and foundations",
+  intro:"Today's study assignment: This handout is for this session only. Do not expect or request future session material in advance. Bring this handout to the next meeting for review.",
+  verbatimHeading:"1. Verbatim definitions",
+  verbatimIntro:"Recite each definition exactly as printed in the approved source. Begin and end with “Sir” or “Ma’am,” as instructed by the academy.",
+  codesHeading:"2. 400 codes",
+  codesIntro:"Learn each code and its meaning. Practice both directions: code → meaning and meaning → code.",
+  footer:"Recruit Handout — Session 1 | Verify legal content against current HPD-approved materials"
+ },
+ {
+  id:"s2", week:2,
+  title:"Recruit Handout — Session 2",
+  subtitle:"Week 2 • Henderson Police Pre-Academy Preparation",
+  focus:"SESSION FOCUS • Criminal intent • 400 codes 406–410R • Department phonetic alphabet",
+  verbatimHeading:"1 | Verbatim Definitions — New Assignments",
+  verbatimIntro:"Memorize each definition word-for-word. Begin and end each recitation with “Sir” or “Ma’am,” as required by the academy guide.",
+  practiceCheck:["Exact wording","Opening address","Closing address"],
+  codesHeading:"2 | Next Set of 400 Codes",
+  codesNote:"Study both directions: code → meaning and meaning → code. Continue reviewing all Session 1 codes (401–405Z).",
+  drillHeading:"3 | Drill & Knowledge Review",
+  drill:[
+   "Review attention, parade rest, facing movements and squad alignment. Practice clear, confident responses to commands.",
+   "Explain the difference between an act and intent. Review Session 1 verbatims: Arrest, Crime, Probable Cause and Reasonable Suspicion.",
+   "Crime elements preview: Conspiracy. Learn the exact elements and offense classification from current HPD-approved material."
+  ],
+  phonetic:{
+   heading:"Session 2 | Phonetic Alphabet",
+   intro:"Memorize the entire A–Z alphabet below. This is the department alphabet listed in the HPA Class 14 Recruit Study Guide—not the NATO alphabet.",
+   exHeading:"4 | Practice Exercises",
+   exIntro:"Say these aloud using the department phonetic alphabet:",
+   exercises:["HPD","TAC"],
+   exOther:"Your last name →",
+   partner:"Partner drill: Have another recruit call out five random letters. Respond immediately with the correct phonetic word. Switch roles."
+  },
+  checklistHeading:"Between-Session Study Checklist",
+  checklist:[
+   "Recite both new definitions exactly, including opening and closing address.",
+   "Recall all 13 new 400 codes in both directions; review codes from Session 1.",
+   "Recite A–Z without looking; spell your name phonetically.",
+   "Review current approved crime elements/classification for conspiracy."
+  ],
+  sourceNote:"SOURCE NOTE: Verbatim wording, codes and phonetics are transcribed from HPA Class 14 Recruit Study Guide. Training aid only; verify against current HPD-approved materials before distribution. Legacy wording may differ from current legal standards or procedures.",
+  footer:"PREPARE • PRACTICE • PERFORM | PRE-ACADEMY SESSION 2"
+ },
+ {
+  id:"s3", week:3,
+  title:"Recruit Handout — Session 3",
+  subtitle:"Week 3 • Henderson Police Pre-Academy Preparation",
+  focus:"SESSION FOCUS • Corpus delicti • Prima facie case • 400 codes 411–416A",
+  verbatimHeading:"1 | Verbatim Definitions — New Assignments",
+  verbatimIntro:"Memorize each definition word-for-word. Begin and end each recitation with “Sir” or “Ma’am,” as required by the academy guide.",
+  practiceCheck:["Exact wording","Opening address","Closing address"],
+  codesHeading:"2 | Next Set of 400 Codes",
+  codesNote:"Study both directions: code → meaning and meaning → code. Review all prior codes (401–410R).",
+  footer:"PREPARE • PRACTICE • PERFORM | PRE-ACADEMY SESSION 3"
+ }
+];
+
+function prepChecked(id){ return !!(store.prep && store.prep[id]); }
+function prepCheckbox(id, label){
+  return `<label class="checkrow"><input type="checkbox" data-pid="${id}" ${prepChecked(id)?"checked":""}> <span>${escapeHtml(label)}</span></label>`;
+}
+function phoneticWord(letter){ const p = PHONETICS.find(x=>x.letter===letter); return p ? p.word : ""; }
+function twoColTable(rows, h1, h2){
+  const half = Math.ceil(rows.length/2);
+  let out = "";
+  for(let i=0;i<half;i++){
+    const a = rows[i], b = rows[i+half];
+    out += `<tr><td class="k">${escapeHtml(a[0])}</td><td>${escapeHtml(a[1])}</td>` +
+      (b ? `<td class="k">${escapeHtml(b[0])}</td><td>${escapeHtml(b[1])}</td>` : `<td></td><td></td>`) + `</tr>`;
+  }
+  return `<table class="preptbl"><tr><th>${h1}</th><th>${h2}</th><th>${h1}</th><th>${h2}</th></tr>${out}</table>`;
+}
+
+function renderPrep(){
+  const el = document.getElementById("prepContent");
+  el.innerHTML = PREP_SESSIONS.map(s=>{
+    const verbs = VERBATIMS.filter(v=>v.week===s.week);
+    const codes = CODES400.filter(c=>c.week===s.week).map(c=>[c.code,c.desc]);
+    let h = `<div class="prepweek">Week ${s.week}</div><div class="prepcard" id="prep-${s.id}">`;
+    h += `<h3>${escapeHtml(s.title)}</h3><div class="sub">${escapeHtml(s.subtitle)}</div>`;
+    if(s.focus) h += `<div class="note"><strong>${escapeHtml(s.focus)}</strong></div>`;
+    if(s.intro) h += `<div class="note">${escapeHtml(s.intro)}</div>`;
+
+    h += `<h4>${escapeHtml(s.verbatimHeading)}</h4><div class="note">${escapeHtml(s.verbatimIntro)}</div>`;
+    h += `<button class="btn outline reciteBtn" data-target="prep-${s.id}">Recite mode: off</button>`;
+    h += verbs.map(v=>`
+      <div class="prepterm">${escapeHtml(v.term)}</div>
+      <div class="prepdef">${escapeHtml(v.def)}</div>
+      ${listenBtn(v.def)}`).join("");
+    if(s.practiceCheck){
+      h += `<div class="note" style="margin-top:10px;"><strong>Practice check:</strong></div>` +
+        s.practiceCheck.map((c,i)=>prepCheckbox(s.id+"-pc-"+i, c)).join("");
+    }
+
+    h += `<h4>${escapeHtml(s.codesHeading)}</h4>`;
+    if(s.codesIntro) h += `<div class="note">${escapeHtml(s.codesIntro)}</div>`;
+    h += twoColTable(codes, "Code", "Meaning");
+    if(s.codesNote) h += `<div class="note">${escapeHtml(s.codesNote)}</div>`;
+
+    if(s.drill){
+      h += `<h4>${escapeHtml(s.drillHeading)}</h4><ul style="font-size:14px;line-height:1.5;margin:4px 0;padding-left:20px;">` +
+        s.drill.map(d=>`<li>${escapeHtml(d)}</li>`).join("") + `</ul>`;
+    }
+
+    if(s.phonetic){
+      const p = s.phonetic;
+      h += `<h4>${escapeHtml(p.heading)}</h4><div class="note">${escapeHtml(p.intro)}</div>`;
+      h += twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic");
+      h += `<h4>${escapeHtml(p.exHeading)}</h4><div class="note">${escapeHtml(p.exIntro)}</div>`;
+      h += p.exercises.map(w=>{
+        const ans = w.split("").map(ch=>phoneticWord(ch.toUpperCase())).join(" ");
+        return `<div class="checkrow"><span><strong>${escapeHtml(w)}</strong> → <span class="prepans" style="display:none;color:var(--green);">${escapeHtml(ans)}</span></span></div>`;
+      }).join("");
+      h += `<div class="checkrow"><span>${escapeHtml(p.exOther)}
+        <input type="text" class="nameInput" placeholder="type your last name" style="margin-left:6px;">
+        <strong class="nameOut" style="color:var(--green);margin-left:6px;"></strong></span></div>`;
+      h += `<button class="btn outline ansBtn">Show answers (HPD, TAC)</button>`;
+      h += `<div class="note" style="margin-top:8px;">${escapeHtml(p.partner)}</div>`;
+    }
+
+    if(s.checklist){
+      h += `<h4>${escapeHtml(s.checklistHeading)}</h4>` + s.checklist.map((c,i)=>prepCheckbox(s.id+"-ck-"+i, c)).join("");
+    }
+    h += `<div class="srcnote">${escapeHtml(s.sourceNote || ("Transcribed from the Session "+s.week+" recruit handout. Training aid only — verify against current HPD-approved materials."))}</div>`;
+    h += `<div class="prepfoot">${escapeHtml(s.footer)}</div></div>`;
+    return h;
+  }).join("");
+}
+(function(){
+  const el = document.getElementById("prepContent");
+  el.addEventListener("change", e=>{
+    const c = e.target;
+    if(c.matches && c.matches("input[data-pid]")){ store.prep[c.dataset.pid] = c.checked; saveStore(); }
+  });
+  el.addEventListener("input", e=>{
+    const t = e.target;
+    if(t.classList && t.classList.contains("nameInput")){
+      const out = t.parentElement.querySelector(".nameOut");
+      out.textContent = t.value.replace(/[^a-z]/gi,"").toUpperCase().split("").map(phoneticWord).join(" ");
+    }
+  });
+  el.addEventListener("click", e=>{
+    const rb = e.target.closest && e.target.closest(".reciteBtn");
+    if(rb){
+      const card = document.getElementById(rb.dataset.target);
+      const on = card.classList.toggle("recite");
+      card.querySelectorAll(".prepdef").forEach(d=>d.classList.remove("revealed"));
+      rb.textContent = "Recite mode: " + (on ? "on (tap a definition to reveal)" : "off");
+      return;
+    }
+    const d = e.target.closest && e.target.closest(".prepdef");
+    if(d && d.closest(".recite")){ d.classList.toggle("revealed"); return; }
+    const ab = e.target.closest && e.target.closest(".ansBtn");
+    if(ab){
+      const card = ab.closest(".prepcard");
+      const shown = ab.dataset.shown==="1";
+      card.querySelectorAll(".prepans").forEach(s=>s.style.display = shown ? "none" : "inline");
+      ab.dataset.shown = shown ? "0" : "1";
+      ab.textContent = shown ? "Show answers (HPD, TAC)" : "Hide answers";
+    }
+  });
+})();
+
+/* =========================================================
+   INIT
+   ========================================================= */
+populateWeekSelect(document.getElementById("qzWeekScope"));
+populateWeekSelect(document.getElementById("refWeekScope"));
+renderPrep();
+renderGuide();
+renderReference();
+renderFlashcardArea();
+renderQuiz();
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+}
+</script>
+</body>
+</html>
