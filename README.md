@@ -1,25 +1,24 @@
-# HPD Pre-Academy Prep — Weeks 1–3 Study Tool
+# HPD Prep — Henderson Police Academy Class 15 Study Tool
 
-An unofficial, offline-capable study app for the Henderson Police Pre-Academy
-Preparation recruit handouts, Sessions 1–3.
+An unofficial, offline-capable study app built from the HPA Class 15 Recruit Study Guide,
+the 400 Codes list (12.21.26), the Class 15 Recruit Academy Manual and the pre-academy
+recruit handouts (Sessions 1–3).
 
 **Open it:** https://mgarwood81.github.io/HPD-Prep-Study-Tool/
 
 On iPhone: open the link in Safari → Share → **Add to Home Screen**. It works offline after the first visit.
 
 ## What's inside
-- **Study Guide** – what's due each week (Weeks 1–3)
-- **Prep Sessions** – the Session 1, 2 and 3 handouts, with Recite mode and saved checklists
-- **Flashcards** – verbatim definitions, 400 codes and the department phonetic alphabet, in either direction
-- **Quiz** – multiple choice, by week or cumulative, code → meaning and meaning → code
+- **Study Guide** – what's due each week, Weeks 1–22
+- **Important to Know** – key rules, standards, GIG points, scripts, drill and inspection procedures from the Recruit Manual (searchable)
+- **Prep Sessions** – pre-academy Session 1–3 handouts with Recite mode
+- **Flashcards** – verbatim definitions, key terms, crime elements (NRS/HMC), 400 codes, other radio codes, phonetic alphabet and case law, in either direction
+- **Quiz** – multiple choice by week or cumulative
 - **Reference** – searchable list of everything
+- **Class Required** (first tab) – required items for class uniformity with Amazon links
 - Read-aloud of definitions with "Sir" / "Ma'am"
 
-| Week | Verbatim definitions | 400 codes | Other |
-|---|---|---|---|
-| 1 | Arrest, Crime, Probable Cause, Reasonable Suspicion | 401–405 | — |
-| 2 | Elements of a Crime, Intent | 406–410R | Department phonetic alphabet A–Z |
-| 3 | Corpus Delicti, Prima Facie Case | 411–416A | — |
+Staff names and phone numbers from the Recruit Manual are intentionally left out.
 
 Progress is saved only in your own browser. Nothing is sent anywhere.
 
