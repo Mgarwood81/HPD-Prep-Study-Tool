@@ -407,6 +407,8 @@
   details.manual-sec[open] summary::before{content:"▾ ";}
   details.manual-sec p{font-size:14px;line-height:1.55;margin:6px 0;}
   details.manual-sec ul{font-size:14px;line-height:1.5;}
+  details.weekcard .prepdef ul{margin:4px 0;padding-left:20px;font-size:14px;line-height:1.5;}
+  details.weekcard .prepdef p{margin:4px 0;}
   #knowContent .prepcard h3{margin-bottom:8px;}
   mark{background:#ffe9a8;}
 </style>
@@ -1399,34 +1401,77 @@ document.querySelectorAll("nav button").forEach(btn=>{
 function renderGuide(){
   const jump = document.getElementById("guideWeekJump");
   let opts = '<option value="">— select —</option>';
-  let html = "";
+  let html = `<div style="margin-bottom:10px;"><button class="btn outline" id="guideExpandAll">Expand all weeks</button></div>`;
+  const dupName = n => CRIMES.filter(x=>x.name===n).length>1;
   for(let n=1;n<=NUM_WEEKS;n++){
-    const verb = VERBATIMS.filter(v=>v.weeks.includes(n)).map(v=>v.term);
-    const keys = ELEMENTS_OF_DEF.filter(v=>v.weeks.includes(n)).map(v=>v.term);
+    const verb = VERBATIMS.filter(v=>v.weeks.includes(n));
+    const keys = ELEMENTS_OF_DEF.filter(v=>v.weeks.includes(n));
     const crimes = CRIMES.filter(c=>c.weeks.includes(n));
     const cases = CASELAW.filter(k=>k.weeks.includes(n));
     const extra = WEEK_EXTRA[n] || [];
-    const prep = PREP_SESSIONS.find(s=>s.week===n);
     if(!verb.length && !keys.length && !crimes.length && !cases.length && !extra.length) continue;
     opts += `<option value="w${n}">Week ${n}</option>`;
-    html += `<div class="ref-item" id="w${n}">
-      <h3>Week ${n}</h3>
-      ${verb.length? `<p><strong>Verbatim Definitions:</strong> ${verb.map(t=>`<span class="tag gold">${escapeHtml(t)}</span>`).join(" ")}</p>`:""}
-      ${keys.length? `<p><strong>Key Terms:</strong> ${keys.map(t=>`<span class="tag gold">${escapeHtml(t)}</span>`).join(" ")}</p>`:""}
-      ${crimes.length? `<p><strong>Crime Elements (${crimes.length}):</strong> ${crimes.map(c=>`<span class="tag" title="${escapeHtml(c.code)}">${escapeHtml(c.name)}${crimes.filter(x=>x.name===c.name).length>1&&c.cls?" ("+escapeHtml(c.cls)+")":""}</span>`).join(" ")}</p>`:""}
-      ${cases.length? `<p><strong>Case Law:</strong><br>${cases.map(k=>escapeHtml(k.cite)).join("<br>")}</p>`:""}
-      ${extra.length? `<ul>${extra.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>`:""}
-      ${prep? `<button class="btn outline" style="margin-top:6px;" data-open-prep="prep-${prep.id}">Pre-academy Session ${prep.week} handout ▶</button>`:""}
-    </div>`;
+    const counts = [verb.length&&verb.length+" verbatim", keys.length&&keys.length+" key term"+(keys.length>1?"s":""),
+      crimes.length&&crimes.length+" crime"+(crimes.length>1?"s":""), cases.length&&cases.length+" case"+(cases.length>1?"s":""),
+      n===1&&"all codes & phonetics", (!verb.length&&!keys.length&&!crimes.length&&!cases.length)&&"policy & reading"].filter(Boolean).join(" · ");
+    let h = `<details class="prepcard manual-sec weekcard" id="w${n}"><summary><strong>Week ${n}</strong> <span class="sub" style="font-weight:normal;margin-left:6px;">${escapeHtml(counts)}</span></summary>`;
+    if(verb.length || keys.length || crimes.length) h += `<button class="btn outline reciteBtn" data-target="w${n}" style="margin-top:10px;">Recite mode: off</button>`;
+    if(verb.length){
+      h += `<h4>Verbatim Definitions</h4><div class="note">Memorize word-for-word. Begin and end with “Sir” or “Ma’am.”</div>`;
+      h += verb.map(v=>`<div class="prepterm">${escapeHtml(v.term)}</div><div class="prepdef">${escapeHtml(v.def)}</div>${listenBtn(v.def)}`).join("");
+    }
+    if(keys.length){
+      h += `<h4>Key Terms</h4>` + keys.map(v=>`<div class="prepterm">${escapeHtml(v.term)}</div><div class="prepdef">${defHtml(v.def)}</div>`).join("");
+    }
+    if(crimes.length){
+      h += `<h4>Crime Elements</h4><div class="note">State every element and the classification. Begin and end with “Sir” or “Ma’am.”</div>`;
+      h += crimes.map(c=>`<div class="prepterm">${escapeHtml(c.name)}${dupName(c.name)&&c.cls?" ("+escapeHtml(c.cls)+")":""}</div><div class="prepdef">${crimeHtml(c)}</div>`).join("");
+    }
+    if(cases.length){
+      h += `<h4>Case Law</h4>` + cases.map(k=>`<div class="prepterm">${escapeHtml(k.cite)}</div><div class="note">Study note: ${escapeHtml(k.note)}</div>`).join("");
+    }
+    if(extra.length){
+      h += `<h4>Also this week</h4><ul style="font-size:14px;line-height:1.5;">${extra.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+    }
+    if(n===1){
+      h += `<h4>400 Codes (${CODES400.length})</h4>` + twoColTable(CODES400.map(c=>[c.code,c.desc]), "Code", "Meaning");
+      const groups = [...new Set(MISC_CODES.map(c=>c.group))];
+      h += groups.map(g=>`<h4>${escapeHtml(g)} Codes</h4>` + twoColTable(MISC_CODES.filter(c=>c.group===g).map(c=>[c.code,c.desc]), "Code", "Meaning")).join("");
+      h += `<h4>Phonetic Alphabet</h4>` + twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic");
+    }
+    if(n>1) h += `<div class="srcnote">You may also be tested on anything from previous weeks.</div>`;
+    h += `</details>`;
+    html += h;
   }
   html += `<p class="disclaimer">${escapeHtml(WEEK_AFTER_NOTE)}</p>`;
   const unassigned = CRIMES.filter(c=>!c.weeks.length).length + ELEMENTS_OF_DEF.filter(e=>!e.weeks.length).length;
   html += `<p class="disclaimer">${unassigned} more crimes and key terms in the guide aren't assigned to a specific week — find them in Reference or include them in Flashcards with "items not assigned to a specific week."</p>`;
   jump.innerHTML = opts;
   document.getElementById("guideContent").innerHTML = html;
-  jump.onchange = ()=>{ if(jump.value) document.getElementById(jump.value).scrollIntoView({behavior:"smooth", block:"start"}); };
+  jump.onchange = ()=>{
+    if(!jump.value) return;
+    const d = document.getElementById(jump.value); d.open = true;
+    d.scrollIntoView({behavior:"smooth", block:"start"});
+  };
 }
 document.getElementById("guideContent").addEventListener("click", e=>{
+  const ex = e.target.closest && e.target.closest("#guideExpandAll");
+  if(ex){
+    const open = ex.dataset.open!=="1";
+    document.querySelectorAll("#guideContent details.weekcard").forEach(d=>d.open=open);
+    ex.dataset.open = open?"1":"0"; ex.textContent = open ? "Collapse all weeks" : "Expand all weeks";
+    return;
+  }
+  const rb = e.target.closest && e.target.closest(".reciteBtn");
+  if(rb){
+    const card = document.getElementById(rb.dataset.target);
+    const on = card.classList.toggle("recite");
+    card.querySelectorAll(".prepdef").forEach(d=>d.classList.remove("revealed"));
+    rb.textContent = "Recite mode: " + (on ? "on (tap a definition to reveal)" : "off");
+    return;
+  }
+  const d = e.target.closest && e.target.closest(".prepdef");
+  if(d && d.closest(".recite")){ d.classList.toggle("revealed"); return; }
   const b = e.target.closest && e.target.closest("[data-open-prep]");
   if(!b) return;
   document.querySelector('nav button[data-panel="prep"]').click();
