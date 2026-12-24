@@ -409,8 +409,13 @@
   details.manual-sec ul{font-size:14px;line-height:1.5;}
   details.weekcard .prepdef ul{margin:4px 0;padding-left:20px;font-size:14px;line-height:1.5;}
   details.weekcard .prepdef p{margin:4px 0;}
-  .preptbl span.prepdef{display:inline-block;margin:0;font-size:inherit;line-height:inherit;}
-  .recite .preptbl span.prepdef:not(.revealed){filter:blur(5px);}
+  .preptbl span.rv{display:inline-block;}
+  body:not(.blur-code) .recite .preptbl span.rv-mean:not(.revealed),
+  body.blur-code .recite .preptbl span.rv-code:not(.revealed){filter:blur(5px);cursor:pointer;user-select:none;}
+  .blurswitch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:Arial,sans-serif;font-size:13px;color:#5b6472;margin:6px 0 8px;}
+  .blurswitch .seg{display:inline-flex;border:1px solid var(--navy);border-radius:6px;overflow:hidden;}
+  .blurswitch button{border:0;background:#fff;color:var(--navy);font-weight:bold;font-size:13px;padding:8px 14px;min-height:36px;cursor:pointer;}
+  .blurswitch button.on{background:var(--navy);color:#fff;}
   #knowContent .prepcard h3{margin-bottom:8px;}
   mark{background:#ffe9a8;}
 </style>
@@ -1436,7 +1441,7 @@ function renderGuide(){
       h += `<h4>Also this week</h4><ul style="font-size:14px;line-height:1.5;">${extra.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
     }
     if(n===1){
-      h += `<h4>400 Codes (${CODES400.length})</h4>` + twoColTable(CODES400.map(c=>[c.code,c.desc]), "Code", "Meaning", true);
+      h += `<h4>400 Codes (${CODES400.length})</h4>` + blurSwitch("w"+n) + twoColTable(CODES400.map(c=>[c.code,c.desc]), "Code", "Meaning", true);
       const groups = [...new Set(MISC_CODES.map(c=>c.group))];
       h += groups.map(g=>`<h4>${escapeHtml(g)} Codes</h4>` + twoColTable(MISC_CODES.filter(c=>c.group===g).map(c=>[c.code,c.desc]), "Code", "Meaning", true)).join("");
       h += `<h4>Phonetic Alphabet</h4>` + twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic", true);
@@ -1468,12 +1473,12 @@ document.getElementById("guideContent").addEventListener("click", e=>{
   if(rb){
     const card = document.getElementById(rb.dataset.target);
     const on = card.classList.toggle("recite");
-    card.querySelectorAll(".prepdef").forEach(d=>d.classList.remove("revealed"));
+    card.querySelectorAll(".prepdef, .rv").forEach(d=>d.classList.remove("revealed"));
     rb.textContent = "Recite mode: " + (on ? "on (tap a definition to reveal)" : "off");
     return;
   }
-  const d = e.target.closest && e.target.closest(".prepdef");
-  if(d && d.closest(".recite")){ d.classList.toggle("revealed"); return; }
+  const d = e.target.closest && e.target.closest(".prepdef, .rv");
+  if(d && d.closest(".recite") && rvBlurred(d)){ d.classList.toggle("revealed"); return; }
   const b = e.target.closest && e.target.closest("[data-open-prep]");
   if(!b) return;
   document.querySelector('nav button[data-panel="prep"]').click();
@@ -1912,14 +1917,41 @@ function prepCheckbox(id, label){
   return `<label class="checkrow"><input type="checkbox" data-pid="${id}" ${prepChecked(id)?"checked":""}> <span>${escapeHtml(label)}</span></label>`;
 }
 function phoneticWord(letter){ const p = PHONETICS.find(x=>x.letter===letter); return p ? p.word : ""; }
+function blurSwitch(target){
+  const code = document.body.classList.contains("blur-code");
+  return `<div class="blurswitch" data-target="${target}">Recite mode blurs:
+    <span class="seg"><button type="button" data-mode="mean" class="${code?"":"on"}">Meaning</button><button type="button" data-mode="code" class="${code?"on":""}">Code / Letter</button></span></div>`;
+}
+function setBlurMode(mode, target){
+  document.body.classList.toggle("blur-code", mode==="code");
+  store.prep.blurMode = mode; saveStore();
+  document.querySelectorAll(".blurswitch button").forEach(b=>b.classList.toggle("on", b.dataset.mode===mode));
+  document.querySelectorAll(".rv.revealed").forEach(x=>x.classList.remove("revealed"));
+  const card = document.getElementById(target);
+  if(card && !card.classList.contains("recite")){
+    card.classList.add("recite");
+    const rb = card.querySelector(".reciteBtn");
+    if(rb) rb.textContent = "Recite mode: on (tap a definition to reveal)";
+  }
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest && e.target.closest(".blurswitch button");
+  if(b) setBlurMode(b.dataset.mode, b.closest(".blurswitch").dataset.target);
+});
+function rvBlurred(el){
+  if(!el.classList.contains("rv")) return true;
+  const code = document.body.classList.contains("blur-code");
+  return code ? el.classList.contains("rv-code") : el.classList.contains("rv-mean");
+}
 function twoColTable(rows, h1, h2, blur){
   const half = Math.ceil(rows.length/2);
-  const m = t => blur ? `<span class="prepdef">${escapeHtml(t)}</span>` : escapeHtml(t);
+  const m = t => blur ? `<span class="rv rv-mean">${escapeHtml(t)}</span>` : escapeHtml(t);
+  const k = t => blur ? `<span class="rv rv-code">${escapeHtml(t)}</span>` : escapeHtml(t);
   let out = "";
   for(let i=0;i<half;i++){
     const a = rows[i], b = rows[i+half];
-    out += `<tr><td class="k">${escapeHtml(a[0])}</td><td>${m(a[1])}</td>` +
-      (b ? `<td class="k">${escapeHtml(b[0])}</td><td>${m(b[1])}</td>` : `<td></td><td></td>`) + `</tr>`;
+    out += `<tr><td class="k">${k(a[0])}</td><td>${m(a[1])}</td>` +
+      (b ? `<td class="k">${k(b[0])}</td><td>${m(b[1])}</td>` : `<td></td><td></td>`) + `</tr>`;
   }
   return `<table class="preptbl"><tr><th>${h1}</th><th>${h2}</th><th>${h1}</th><th>${h2}</th></tr>${out}</table>`;
 }
@@ -1943,7 +1975,7 @@ function renderPrep(){
     }
     h += `<h4>${escapeHtml(s.codesHeading)}</h4>`;
     if(s.codesIntro) h += `<div class="note">${escapeHtml(s.codesIntro)}</div>`;
-    h += twoColTable(s.codes, "Code", "Meaning", true);
+    h += blurSwitch("prep-"+s.id) + twoColTable(s.codes, "Code", "Meaning", true);
     if(s.codesNote) h += `<div class="note">${escapeHtml(s.codesNote)}</div>`;
     if(s.drill){
       h += `<h4>${escapeHtml(s.drillHeading)}</h4><ul style="font-size:14px;line-height:1.5;margin:4px 0;padding-left:20px;">` +
@@ -1990,12 +2022,12 @@ function renderPrep(){
     if(rb){
       const card = document.getElementById(rb.dataset.target);
       const on = card.classList.toggle("recite");
-      card.querySelectorAll(".prepdef").forEach(d=>d.classList.remove("revealed"));
+      card.querySelectorAll(".prepdef, .rv").forEach(d=>d.classList.remove("revealed"));
       rb.textContent = "Recite mode: " + (on ? "on (tap a definition to reveal)" : "off");
       return;
     }
-    const d = e.target.closest && e.target.closest(".prepdef");
-    if(d && d.closest(".recite")){ d.classList.toggle("revealed"); return; }
+    const d = e.target.closest && e.target.closest(".prepdef, .rv");
+    if(d && d.closest(".recite") && rvBlurred(d)){ d.classList.toggle("revealed"); return; }
     const ab = e.target.closest && e.target.closest(".ansBtn");
     if(ab){
       const card = ab.closest(".prepcard");
@@ -2081,6 +2113,7 @@ document.getElementById("resContent").addEventListener("change", e=>{
 /* =========================================================
    INIT
    ========================================================= */
+if(store.prep.blurMode==="code") document.body.classList.add("blur-code");
 populateWeekSelect(document.getElementById("qzWeekScope"));
 populateWeekSelect(document.getElementById("refWeekScope"));
 renderPrep();
