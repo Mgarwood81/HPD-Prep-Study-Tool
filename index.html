@@ -409,6 +409,8 @@
   details.manual-sec ul{font-size:14px;line-height:1.5;}
   details.weekcard .prepdef ul{margin:4px 0;padding-left:20px;font-size:14px;line-height:1.5;}
   details.weekcard .prepdef p{margin:4px 0;}
+  .preptbl span.prepdef{display:inline-block;margin:0;font-size:inherit;line-height:inherit;}
+  .recite .preptbl span.prepdef:not(.revealed){filter:blur(5px);}
   #knowContent .prepcard h3{margin-bottom:8px;}
   mark{background:#ffe9a8;}
 </style>
@@ -1434,10 +1436,10 @@ function renderGuide(){
       h += `<h4>Also this week</h4><ul style="font-size:14px;line-height:1.5;">${extra.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
     }
     if(n===1){
-      h += `<h4>400 Codes (${CODES400.length})</h4>` + twoColTable(CODES400.map(c=>[c.code,c.desc]), "Code", "Meaning");
+      h += `<h4>400 Codes (${CODES400.length})</h4>` + twoColTable(CODES400.map(c=>[c.code,c.desc]), "Code", "Meaning", true);
       const groups = [...new Set(MISC_CODES.map(c=>c.group))];
-      h += groups.map(g=>`<h4>${escapeHtml(g)} Codes</h4>` + twoColTable(MISC_CODES.filter(c=>c.group===g).map(c=>[c.code,c.desc]), "Code", "Meaning")).join("");
-      h += `<h4>Phonetic Alphabet</h4>` + twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic");
+      h += groups.map(g=>`<h4>${escapeHtml(g)} Codes</h4>` + twoColTable(MISC_CODES.filter(c=>c.group===g).map(c=>[c.code,c.desc]), "Code", "Meaning", true)).join("");
+      h += `<h4>Phonetic Alphabet</h4>` + twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic", true);
     }
     if(n>1) h += `<div class="srcnote">You may also be tested on anything from previous weeks.</div>`;
     h += `</details>`;
@@ -1910,13 +1912,14 @@ function prepCheckbox(id, label){
   return `<label class="checkrow"><input type="checkbox" data-pid="${id}" ${prepChecked(id)?"checked":""}> <span>${escapeHtml(label)}</span></label>`;
 }
 function phoneticWord(letter){ const p = PHONETICS.find(x=>x.letter===letter); return p ? p.word : ""; }
-function twoColTable(rows, h1, h2){
+function twoColTable(rows, h1, h2, blur){
   const half = Math.ceil(rows.length/2);
+  const m = t => blur ? `<span class="prepdef">${escapeHtml(t)}</span>` : escapeHtml(t);
   let out = "";
   for(let i=0;i<half;i++){
     const a = rows[i], b = rows[i+half];
-    out += `<tr><td class="k">${escapeHtml(a[0])}</td><td>${escapeHtml(a[1])}</td>` +
-      (b ? `<td class="k">${escapeHtml(b[0])}</td><td>${escapeHtml(b[1])}</td>` : `<td></td><td></td>`) + `</tr>`;
+    out += `<tr><td class="k">${escapeHtml(a[0])}</td><td>${m(a[1])}</td>` +
+      (b ? `<td class="k">${escapeHtml(b[0])}</td><td>${m(b[1])}</td>` : `<td></td><td></td>`) + `</tr>`;
   }
   return `<table class="preptbl"><tr><th>${h1}</th><th>${h2}</th><th>${h1}</th><th>${h2}</th></tr>${out}</table>`;
 }
@@ -1940,7 +1943,7 @@ function renderPrep(){
     }
     h += `<h4>${escapeHtml(s.codesHeading)}</h4>`;
     if(s.codesIntro) h += `<div class="note">${escapeHtml(s.codesIntro)}</div>`;
-    h += twoColTable(s.codes, "Code", "Meaning");
+    h += twoColTable(s.codes, "Code", "Meaning", true);
     if(s.codesNote) h += `<div class="note">${escapeHtml(s.codesNote)}</div>`;
     if(s.drill){
       h += `<h4>${escapeHtml(s.drillHeading)}</h4><ul style="font-size:14px;line-height:1.5;margin:4px 0;padding-left:20px;">` +
@@ -1949,7 +1952,7 @@ function renderPrep(){
     if(s.phonetic){
       const p = s.phonetic;
       h += `<h4>${escapeHtml(p.heading)}</h4><div class="note">${escapeHtml(p.intro)}</div>`;
-      h += twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic");
+      h += twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic", true);
       h += `<h4>${escapeHtml(p.exHeading)}</h4><div class="note">${escapeHtml(p.exIntro)}</div>`;
       h += p.exercises.map(w=>{
         const ans = w.split("").map(ch=>phoneticWord(ch.toUpperCase())).join(" ");
