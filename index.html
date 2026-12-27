@@ -1150,6 +1150,15 @@ X X X X    X X X X    X X X X</pre>
     </div>
     <div class="controls"><span class="progress-line" id="resCount"></span></div>
     <div class="res-grid" id="resContent"></div>
+    <div class="prepcard" id="reportBox" style="margin-top:16px;">
+      <h3>Report my checklist</h3>
+      <div class="note">Sends your name, contact info, offer status and checklist to the class coordinator through a Google Form. Your name and checked items fill in for you; you'll add your email, phone and offer status on the form, then tap <strong>Submit</strong>.</div>
+      <label style="display:block;margin:10px 0 6px;font-family:Arial,sans-serif;font-size:14px;">Full name
+        <input type="text" id="reportName" autocomplete="name" placeholder="First and last name" style="display:block;width:100%;margin-top:4px;font-size:16px;padding:10px;border:1px solid var(--border);border-radius:6px;">
+      </label>
+      <a class="btn gold" id="reportBtn" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;text-decoration:none;font-family:Arial,sans-serif;background:var(--gold);color:var(--navy);font-weight:bold;padding:12px 14px;border-radius:5px;font-size:15px;">Open the check-in form ↗</a>
+      <div class="note" id="reportHint" style="margin-top:6px;"></div>
+    </div>
     <div class="disclaimer">Links go to Amazon.com. Buy the item linked, in the color and size shown, so the class stays uniform. Watches must be worn on the wrist, black in color, not “smart” (no cell phone or internet capability), with alarms and hourly chimes turned off. Also have a toiletries bag (hairbrush, toothbrush, toothpaste, Q-tips, deodorant, razor, shower soap and a towel) and extra socks and undergarments in your locker.</div>
   </section>
 
@@ -2090,11 +2099,11 @@ function renderPrep(){
    RESOURCES (Amazon links)
    ========================================================= */
 const RESOURCES = [
- {id:"r1", title:"CamelBak hydration pack", note:"CamelBak-style hydration carrier for PT runs.", url:"https://www.amazon.com/dp/B0BHWPWTW7?th=1"},
- {id:"r4", title:"Black insulated water bottle (32 oz)", note:"Black “hydro flask” style bottle. Only one sealable water bottle, filled with water, is allowed in class — on the floor next to your chair.", url:"https://www.amazon.com/dp/B0CDL2V8KX?th=1"},
- {id:"r2", title:"Pocket notebook (spiral notepad)", note:"Carry one on you while in uniform. Dedicate a page to logging your own GIG violations and points.", url:"https://www.amazon.com/dp/B0DYTCWB6T?th=1"},
- {id:"r3", title:"Black retractable pens (Amazon Basics)", note:"Carry at least two black ink pens while in uniform. Handwritten reports are in black ink, block letters.", url:"https://www.amazon.com/dp/B07BDWD8B7?th=1"},
- {id:"r5", optional:true, title:"Casio black digital watch", note:"Optional — any watch is fine if it is black, worn on the wrist and not a smart watch. Turn off alarms and the hourly chime.", url:"https://www.amazon.com/dp/B000GAWSDG"},
+ {id:"r1", form:"CamelBak hydration pack", title:"CamelBak hydration pack", note:"CamelBak-style hydration carrier for PT runs.", url:"https://www.amazon.com/dp/B0BHWPWTW7?th=1"},
+ {id:"r4", form:"Black insulated water bottle (32 oz)", title:"Black insulated water bottle (32 oz)", note:"Black “hydro flask” style bottle. Only one sealable water bottle, filled with water, is allowed in class — on the floor next to your chair.", url:"https://www.amazon.com/dp/B0CDL2V8KX?th=1"},
+ {id:"r2", form:"Pocket notebook (spiral notepad)", title:"Pocket notebook (spiral notepad)", note:"Carry one on you while in uniform. Dedicate a page to logging your own GIG violations and points.", url:"https://www.amazon.com/dp/B0DYTCWB6T?th=1"},
+ {id:"r3", form:"Black retractable pens (Amazon Basics)", title:"Black retractable pens (Amazon Basics)", note:"Carry at least two black ink pens while in uniform. Handwritten reports are in black ink, block letters.", url:"https://www.amazon.com/dp/B07BDWD8B7?th=1"},
+ {id:"r5", optional:true, form:"Casio black digital watch (optional)", title:"Casio black digital watch", note:"Optional — any watch is fine if it is black, worn on the wrist and not a smart watch. Turn off alarms and the hourly chime.", url:"https://www.amazon.com/dp/B000GAWSDG"},
 ];
 // Class Required is the first tab until every required item is checked, then it moves to the far right.
 function resComplete(){ return RESOURCES.filter(r=>!r.optional).every(r=>store.prep["res-"+r.id]); }
@@ -2107,6 +2116,28 @@ function openStartTab(){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.panel===start));
   document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active", p.id===start));
 }
+// Google Form check-in (name + checked items are pre-filled; email, phone and offer status are typed on the form)
+const CHECKIN_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSffaeNgYxxvDuOPZANI3ogsdtqh6tgEg7iHPK9UCL2iOX-YYA/viewform";
+const CHECKIN_NAME = "entry.1411057084", CHECKIN_ITEMS = "entry.1390227543";
+function updateReport(){
+  const name = document.getElementById("reportName").value.trim();
+  const btn = document.getElementById("reportBtn"), hint = document.getElementById("reportHint");
+  const q = new URLSearchParams({usp:"pp_url"});
+  if(name) q.append(CHECKIN_NAME, name);
+  RESOURCES.filter(r=>store.prep["res-"+r.id]).forEach(r=>q.append(CHECKIN_ITEMS, r.form));
+  btn.href = CHECKIN_FORM + "?" + q.toString();
+  const n = RESOURCES.filter(r=>store.prep["res-"+r.id]).length;
+  hint.textContent = name ? `The form will open with your name and ${n} checked item${n===1?"":"s"}.` : "Type your name first so it fills in on the form.";
+  btn.style.opacity = name ? "1" : "0.55";
+}
+(function(){
+  const inp = document.getElementById("reportName");
+  inp.value = store.prep.reportName || "";
+  inp.addEventListener("input", ()=>{ store.prep.reportName = inp.value; saveStore(); updateReport(); });
+  document.getElementById("reportBtn").addEventListener("click", e=>{
+    if(!inp.value.trim()){ e.preventDefault(); inp.focus(); }
+  });
+})();
 function renderResources(){
   const el = document.getElementById("resContent");
   el.innerHTML = RESOURCES.map(r=>{
@@ -2125,6 +2156,7 @@ function renderResources(){
     ? `✓ All ${req.length} required items checked — this tab has moved to the far right.`
     : `You have ${haveReq} of ${req.length} required items` + (RESOURCES.some(r=>r.optional) ? " (the watch is optional)" : "");
   placeResTab();
+  updateReport();
 }
 document.getElementById("resContent").addEventListener("change", e=>{
   const c = e.target;
