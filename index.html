@@ -1021,7 +1021,7 @@ X X X X    X X X X    X X X X</pre>
   <section id="prep" class="panel">
     <h2 class="section-title">Pre-Academy Preparation Sessions</h2>
     <div class="intro-box">
-      Pre-academy recruit handouts, transcribed by session. Tap <strong>Recite mode</strong> to blur the definitions and test yourself from memory (tap a blurred definition to reveal it). Your checkbox ticks are saved on this device.
+      Pre-academy recruit handouts, transcribed by session. Tap <strong>Recite mode</strong> to blur the definitions and test yourself from memory (tap a blurred definition to reveal it). Recite mode, what you've revealed and your checkbox ticks are remembered on this device — tap <strong>Blur all again</strong> to start over.
     </div>
     <div id="prepContent"></div>
   </section>
@@ -1422,7 +1422,7 @@ function renderGuide(){
       crimes.length&&crimes.length+" crime"+(crimes.length>1?"s":""), cases.length&&cases.length+" case"+(cases.length>1?"s":""),
       n===1&&"all codes & phonetics", (!verb.length&&!keys.length&&!crimes.length&&!cases.length)&&"policy & reading"].filter(Boolean).join(" · ");
     let h = `<details class="prepcard manual-sec weekcard" id="w${n}"><summary><strong>Week ${n}</strong> <span class="sub" style="font-weight:normal;margin-left:6px;">${escapeHtml(counts)}</span></summary>`;
-    if(verb.length || keys.length || crimes.length) h += `<button class="btn outline reciteBtn" data-target="w${n}" style="margin-top:10px;">Recite mode: off</button>`;
+    if(verb.length || keys.length || crimes.length) h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn outline reciteBtn" data-target="w${n}">Recite mode: off</button><button class="btn outline reblurBtn" data-target="w${n}">Blur all again</button></div>`;
     if(verb.length){
       h += `<h4>Verbatim Definitions</h4><div class="note">Memorize word-for-word. Begin and end with “Sir” or “Ma’am.”</div>`;
       h += verb.map(v=>`<div class="prepterm">${escapeHtml(v.term)}</div><div class="prepdef">${escapeHtml(v.def)}</div>${listenBtn(v.def)}`).join("");
@@ -1471,14 +1471,11 @@ document.getElementById("guideContent").addEventListener("click", e=>{
   }
   const rb = e.target.closest && e.target.closest(".reciteBtn");
   if(rb){
-    const card = document.getElementById(rb.dataset.target);
-    const on = card.classList.toggle("recite");
-    card.querySelectorAll(".prepdef, .rv").forEach(d=>d.classList.remove("revealed"));
-    rb.textContent = "Recite mode: " + (on ? "on (tap a definition to reveal)" : "off");
+    setRecite(document.getElementById(rb.dataset.target), null);
     return;
   }
   const d = e.target.closest && e.target.closest(".prepdef, .rv");
-  if(d && d.closest(".recite") && rvBlurred(d)){ d.classList.toggle("revealed"); return; }
+  if(d && d.closest(".recite") && rvBlurred(d)){ toggleReveal(d); return; }
   const b = e.target.closest && e.target.closest("[data-open-prep]");
   if(!b) return;
   document.querySelector('nav button[data-panel="prep"]').click();
@@ -1926,18 +1923,71 @@ function setBlurMode(mode, target){
   document.body.classList.toggle("blur-code", mode==="code");
   store.prep.blurMode = mode; saveStore();
   document.querySelectorAll(".blurswitch button").forEach(b=>b.classList.toggle("on", b.dataset.mode===mode));
-  document.querySelectorAll(".rv.revealed").forEach(x=>x.classList.remove("revealed"));
   const card = document.getElementById(target);
-  if(card && !card.classList.contains("recite")){
-    card.classList.add("recite");
-    const rb = card.querySelector(".reciteBtn");
-    if(rb) rb.textContent = "Recite mode: on (tap a definition to reveal)";
-  }
+  if(card && !card.classList.contains("recite")) setRecite(card, true);
 }
 document.addEventListener("click", e=>{
   const b = e.target.closest && e.target.closest(".blurswitch button");
   if(b) setBlurMode(b.dataset.mode, b.closest(".blurswitch").dataset.target);
+  const rb = e.target.closest && e.target.closest(".reblurBtn");
+  if(rb) reblurCard(document.getElementById(rb.dataset.target));
 });
+
+/* ---- Remember recite mode, revealed items and open weeks (this device only) ---- */
+function MEM(){ return store.prep.mem || (store.prep.mem = {recite:{}, rev:{}, open:{}}); }
+function tagReveal(){
+  document.querySelectorAll(".prepcard[id], details.weekcard[id]").forEach(card=>{
+    let last = "";
+    card.querySelectorAll(".prepterm, .prepdef, .rv").forEach(el=>{
+      if(el.classList.contains("prepterm")){ last = el.textContent.trim(); return; }
+      if(el.classList.contains("rv")){
+        const td = el.closest("td");
+        const codeTd = td.classList.contains("k") ? td : td.previousElementSibling;
+        el.dataset.rid = card.id+"|"+codeTd.textContent.trim()+"|"+(el.classList.contains("rv-code")?"c":"m");
+      } else el.dataset.rid = card.id+"|"+last;
+    });
+  });
+}
+function showRecite(card, on){
+  card.classList.toggle("recite", on);
+  const rb = card.querySelector(".reciteBtn");
+  if(rb) rb.textContent = "Recite mode: " + (on ? "on (tap a definition to reveal)" : "off");
+}
+function setRecite(card, on){
+  if(!card) return;
+  if(on===null) on = !card.classList.contains("recite");
+  const m = MEM();
+  if(on) m.recite[card.id] = 1; else delete m.recite[card.id];
+  saveStore(); showRecite(card, on);
+}
+function toggleReveal(el){
+  const m = MEM(), id = el.dataset.rid;
+  const on = el.classList.toggle("revealed");
+  if(id){ if(on) m.rev[id] = 1; else delete m.rev[id]; saveStore(); }
+}
+function reblurCard(card){
+  if(!card) return;
+  const m = MEM();
+  Object.keys(m.rev).forEach(k=>{ if(k.startsWith(card.id+"|")) delete m.rev[k]; });
+  saveStore();
+  card.querySelectorAll(".revealed").forEach(x=>x.classList.remove("revealed"));
+}
+function applyMemory(){
+  tagReveal();
+  const m = MEM();
+  document.querySelectorAll("[data-rid]").forEach(el=>el.classList.toggle("revealed", !!m.rev[el.dataset.rid]));
+  document.querySelectorAll(".reciteBtn").forEach(rb=>{
+    const card = document.getElementById(rb.dataset.target);
+    if(card) showRecite(card, !!m.recite[card.id]);
+  });
+  document.querySelectorAll("details.weekcard").forEach(d=>{ d.open = !!m.open[d.id]; });
+  document.getElementById("guideContent").addEventListener("toggle", e=>{
+    const d = e.target;
+    if(!d.classList || !d.classList.contains("weekcard")) return;
+    if(d.open) m.open[d.id] = 1; else delete m.open[d.id];
+    saveStore();
+  }, true);
+}
 function rvBlurred(el){
   if(!el.classList.contains("rv")) return true;
   const code = document.body.classList.contains("blur-code");
@@ -1964,7 +2014,7 @@ function renderPrep(){
     if(s.focus) h += `<div class="note"><strong>${escapeHtml(s.focus)}</strong></div>`;
     if(s.intro) h += `<div class="note">${escapeHtml(s.intro)}</div>`;
     h += `<h4>${escapeHtml(s.verbatimHeading)}</h4><div class="note">${escapeHtml(s.verbatimIntro)}</div>`;
-    h += `<button class="btn outline reciteBtn" data-target="prep-${s.id}">Recite mode: off</button>`;
+    h += `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn outline reciteBtn" data-target="prep-${s.id}">Recite mode: off</button><button class="btn outline reblurBtn" data-target="prep-${s.id}">Blur all again</button></div>`;
     h += s.verbatims.map(([t,d])=>`
       <div class="prepterm">${escapeHtml(t)}</div>
       <div class="prepdef">${escapeHtml(d)}</div>
@@ -2020,14 +2070,11 @@ function renderPrep(){
   el.addEventListener("click", e=>{
     const rb = e.target.closest && e.target.closest(".reciteBtn");
     if(rb){
-      const card = document.getElementById(rb.dataset.target);
-      const on = card.classList.toggle("recite");
-      card.querySelectorAll(".prepdef, .rv").forEach(d=>d.classList.remove("revealed"));
-      rb.textContent = "Recite mode: " + (on ? "on (tap a definition to reveal)" : "off");
+      setRecite(document.getElementById(rb.dataset.target), null);
       return;
     }
     const d = e.target.closest && e.target.closest(".prepdef, .rv");
-    if(d && d.closest(".recite") && rvBlurred(d)){ d.classList.toggle("revealed"); return; }
+    if(d && d.closest(".recite") && rvBlurred(d)){ toggleReveal(d); return; }
     const ab = e.target.closest && e.target.closest(".ansBtn");
     if(ab){
       const card = ab.closest(".prepcard");
@@ -2118,6 +2165,7 @@ populateWeekSelect(document.getElementById("qzWeekScope"));
 populateWeekSelect(document.getElementById("refWeekScope"));
 renderPrep();
 renderGuide();
+applyMemory();
 renderReference();
 renderFlashcardArea();
 renderQuiz();
