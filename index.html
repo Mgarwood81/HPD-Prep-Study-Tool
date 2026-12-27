@@ -2094,14 +2094,25 @@ const RESOURCES = [
  {id:"r4", title:"Black insulated water bottle (32 oz)", note:"Black “hydro flask” style bottle. Only one sealable water bottle, filled with water, is allowed in class — on the floor next to your chair.", url:"https://www.amazon.com/dp/B0CDL2V8KX?th=1"},
  {id:"r2", title:"Pocket notebook (spiral notepad)", note:"Carry one on you while in uniform. Dedicate a page to logging your own GIG violations and points.", url:"https://www.amazon.com/dp/B0DYTCWB6T?th=1"},
  {id:"r3", title:"Black retractable pens (Amazon Basics)", note:"Carry at least two black ink pens while in uniform. Handwritten reports are in black ink, block letters.", url:"https://www.amazon.com/dp/B07BDWD8B7?th=1"},
- {id:"r5", title:"Black digital watch", note:"Black, worn on the wrist, not a smart watch. Turn off alarms and the hourly chime.", url:"https://www.amazon.com/dp/B000GAWSDG"},
+ {id:"r5", optional:true, title:"Casio black digital watch", note:"Optional — any watch is fine if it is black, worn on the wrist and not a smart watch. Turn off alarms and the hourly chime.", url:"https://www.amazon.com/dp/B000GAWSDG"},
 ];
+// Class Required is the first tab until every required item is checked, then it moves to the far right.
+function resComplete(){ return RESOURCES.filter(r=>!r.optional).every(r=>store.prep["res-"+r.id]); }
+function placeResTab(){
+  const nav = document.querySelector("nav"), btn = nav.querySelector('button[data-panel="res"]');
+  if(resComplete()) nav.appendChild(btn); else nav.insertBefore(btn, nav.firstElementChild);
+}
+function openStartTab(){
+  const start = resComplete() ? "guide" : "res";
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.panel===start));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active", p.id===start));
+}
 function renderResources(){
   const el = document.getElementById("resContent");
   el.innerHTML = RESOURCES.map(r=>{
     const have = !!(store.prep && store.prep["res-"+r.id]);
     return `<div class="res-card${have?" have":""}">
-      <div><span class="tag gold">REQUIRED</span></div>
+      <div>${r.optional ? `<span class="tag">OPTIONAL</span>` : `<span class="tag gold">REQUIRED</span>`}</div>
       <h3>${escapeHtml(r.title)}</h3>
       <p>${escapeHtml(r.note)}</p>
       <a class="btn gold" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">View on Amazon ↗</a>
@@ -2109,7 +2120,11 @@ function renderResources(){
     </div>`;
   }).join("");
   const n = RESOURCES.filter(r=>store.prep["res-"+r.id]).length;
-  document.getElementById("resCount").textContent = `You have ${n} of ${RESOURCES.length} items`;
+  const req = RESOURCES.filter(r=>!r.optional), haveReq = req.filter(r=>store.prep["res-"+r.id]).length;
+  document.getElementById("resCount").textContent = haveReq===req.length
+    ? `✓ All ${req.length} required items checked — this tab has moved to the far right.`
+    : `You have ${haveReq} of ${req.length} required items` + (RESOURCES.some(r=>r.optional) ? " (the watch is optional)" : "");
+  placeResTab();
 }
 document.getElementById("resContent").addEventListener("change", e=>{
   const c = e.target;
@@ -2170,6 +2185,7 @@ renderReference();
 renderFlashcardArea();
 renderQuiz();
 renderResources();
+openStartTab();
 
 if("serviceWorker" in navigator){
   window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
