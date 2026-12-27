@@ -418,6 +418,10 @@
   .blurswitch button.on{background:var(--navy);color:#fff;}
   #knowContent .prepcard h3{margin-bottom:8px;}
   mark{background:#ffe9a8;}
+  .rep-alert{border:2px solid var(--gold);background:#fff6df;border-radius:8px;padding:12px 14px;margin:0 0 12px;font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:var(--navy);}
+  .rep-ok{border:1px solid var(--green);background:#f3faf4;border-radius:8px;padding:10px 12px;margin:8px 0;font-family:Arial,sans-serif;font-size:13px;color:#245c2e;}
+  .rep-alert a{color:var(--navy);font-weight:bold;}
+  nav .tabdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-left:6px;vertical-align:middle;}
 </style>
 </head>
 <body>
@@ -1145,6 +1149,7 @@ X X X X    X X X X    X X X X</pre>
   <!-- RESOURCES -->
   <section id="res" class="panel active">
     <h2 class="section-title">Class Required</h2>
+    <div id="reportAlert"></div>
     <div class="intro-box">
       <strong>Required for class uniformity.</strong> The Recruit Manual requires a black “hydro flask” style water bottle, a CamelBak-style hydration carrier for PT runs, black spiral notebooks, at least two black ink pens and one pocket notebook on you while in uniform. The brand and model aren't set by the manual, but <strong>the class must match</strong> — these are the items picked for our class. Tap <strong>View on Amazon</strong> to open the item in a new tab, then tick <strong>I have this</strong> to track what you still need. Your ticks are saved on this device.
     </div>
@@ -1152,7 +1157,8 @@ X X X X    X X X X    X X X X</pre>
     <div class="res-grid" id="resContent"></div>
     <div class="prepcard" id="reportBox" style="margin-top:16px;">
       <h3>Report my checklist</h3>
-      <div class="note">Sends your name, contact info, offer status and checklist to the class coordinator through a Google Form. Your name and checked items fill in for you; you'll add your email, phone and offer status on the form, then tap <strong>Submit</strong>.</div>
+      <div id="reportStatus"></div>
+      <div class="note">Sends your name, contact info, offer status and checklist to the class coordinator through a Google Form. Your name and checked items fill in for you; you'll add your email, phone and offer status on the form, then tap <strong>Submit</strong>. If your items or offer status change later, submit again — the newest one counts.</div>
       <label style="display:block;margin:10px 0 6px;font-family:Arial,sans-serif;font-size:14px;">Full name
         <input type="text" id="reportName" autocomplete="name" placeholder="First and last name" style="display:block;width:100%;margin-top:4px;font-size:16px;padding:10px;border:1px solid var(--border);border-radius:6px;">
       </label>
@@ -2119,6 +2125,11 @@ function openStartTab(){
 // Google Form check-in (name + checked items are pre-filled; email, phone and offer status are typed on the form)
 const CHECKIN_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSffaeNgYxxvDuOPZANI3ogsdtqh6tgEg7iHPK9UCL2iOX-YYA/viewform";
 const CHECKIN_NAME = "entry.1411057084", CHECKIN_ITEMS = "entry.1390227543";
+function checkedIds(){ return RESOURCES.filter(r=>store.prep["res-"+r.id]).map(r=>r.id).sort().join(","); }
+function reportPending(){
+  const cur = checkedIds();
+  return store.prep.reported===undefined ? cur!=="" : cur!==store.prep.reported;
+}
 function updateReport(){
   const name = document.getElementById("reportName").value.trim();
   const btn = document.getElementById("reportBtn"), hint = document.getElementById("reportHint");
@@ -2129,13 +2140,40 @@ function updateReport(){
   const n = RESOURCES.filter(r=>store.prep["res-"+r.id]).length;
   hint.textContent = name ? `The form will open with your name and ${n} checked item${n===1?"":"s"}.` : "Type your name first so it fills in on the form.";
   btn.style.opacity = name ? "1" : "0.55";
+
+  // Update reminder
+  const pending = reportPending(), was = store.prep.reported;
+  const title = id => (RESOURCES.find(r=>r.id===id)||{}).title || id;
+  let alert = "", status = "";
+  if(pending){
+    let detail = "";
+    if(was!==undefined){
+      const before = was ? was.split(",") : [], now = checkedIds() ? checkedIds().split(",") : [];
+      const added = now.filter(x=>!before.includes(x)).map(title), removed = before.filter(x=>!now.includes(x)).map(title);
+      detail = [added.length && "Added: "+added.join(", "), removed.length && "Removed: "+removed.join(", ")].filter(Boolean).join(" · ");
+    }
+    alert = `<div class="rep-alert"><strong>${was===undefined ? "You haven't reported your checklist yet." : "Your checklist changed since you last reported."}</strong>${detail? "<br>"+escapeHtml(detail) : ""}<br><a href="#reportBox" id="reportJump">${was===undefined ? "Report my checklist" : "Submit the check-in form again"} ↓</a></div>`;
+  } else if(was!==undefined){
+    status = `<div class="rep-ok">✓ Last reported ${new Date(store.prep.reportedAt).toLocaleDateString()}. Submit again anytime your items or offer status change.</div>`;
+  }
+  document.getElementById("reportAlert").innerHTML = alert;
+  document.getElementById("reportStatus").innerHTML = pending ? alert.replace(/<br><a[^>]*>.*?<\/a>/,"") : status;
+  const tab = document.querySelector('nav button[data-panel="res"]');
+  let dot = tab.querySelector(".tabdot");
+  if(pending && !dot){ dot = document.createElement("span"); dot.className = "tabdot"; dot.title = "Checklist update to report"; tab.appendChild(dot); }
+  if(!pending && dot) dot.remove();
 }
 (function(){
   const inp = document.getElementById("reportName");
   inp.value = store.prep.reportName || "";
   inp.addEventListener("input", ()=>{ store.prep.reportName = inp.value; saveStore(); updateReport(); });
   document.getElementById("reportBtn").addEventListener("click", e=>{
-    if(!inp.value.trim()){ e.preventDefault(); inp.focus(); }
+    if(!inp.value.trim()){ e.preventDefault(); inp.focus(); return; }
+    store.prep.reported = checkedIds(); store.prep.reportedAt = Date.now(); saveStore();
+    setTimeout(updateReport, 0);
+  });
+  document.getElementById("res").addEventListener("click", e=>{
+    if(e.target.id==="reportJump"){ e.preventDefault(); document.getElementById("reportBox").scrollIntoView({behavior:"smooth", block:"start"}); }
   });
 })();
 function renderResources(){
