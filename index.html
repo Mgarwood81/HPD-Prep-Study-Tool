@@ -2625,7 +2625,8 @@ function hfBeginQuestion(speakFn){
   const go = ()=>{ hf.base = hf.words.length; hf.ignore = false; const box=document.getElementById("vqLive"); if(box) box.textContent = "Listening… answer now."; };
   // While the question is read aloud, the mic hears the phone's own voice — ignore it, then wait a moment
   // for the recognizer to catch up before listening for the answer.
-  if(speakFn && document.getElementById("vqTTS").checked){
+  // iPhone: Safari turns the open mic off whenever the page speaks, so hands-free stays silent there.
+  if(speakFn && !IS_IOS && document.getElementById("vqTTS").checked){
     const box=document.getElementById("vqLive"); if(box) box.textContent = "Reading the question…";
     speakFn(()=>setTimeout(go, IS_IOS ? 900 : 500));
   } else go();
@@ -2671,13 +2672,13 @@ function vqRenderQuestion(){
     <div class="qcat">${escapeHtml(item.catLabel)}${item.weeks&&item.weeks.length? " · "+weekLabel(item.weeks):""} · Question ${vq.i+1} of ${vq.items.length}</div>
     <div class="qtext">${escapeHtml(q.text)}</div>
     <div class="card-actions" style="justify-content:flex-start;">
-      <button class="btn outline" id="vqRepeat">🔁 Repeat question</button>
+      <button class="btn outline" id="vqRepeat" ${mode==="handsfree"&&IS_IOS?'style="display:none;"':""}>🔁 Repeat question</button>
       ${mode==="handsfree" ? `<button class="btn outline" id="hfGradeNow">Grade now</button>` : ""}
       ${mode==="listen" ? `<button class="btn gold" id="vqMic">🎤 Tap to answer</button><button class="btn outline" id="vqDone" style="display:none;">Done</button>` : mode==="dictate" ? "" : `<button class="btn gold" id="vqReveal">Reveal answer</button>`}
       <button class="btn outline" id="vqSkip">Skip</button>
       ${mode==="handsfree" ? `<button class="btn outline" id="hfEnd">End quiz</button>` : ""}
     </div>
-    ${mode==="handsfree" ? `<div class="vq-live" id="vqLive">Listening… answer now.</div><div class="note" id="hfStatus"></div>` : ""}
+    ${mode==="handsfree" ? `<div class="vq-live" id="vqLive">Listening… answer now.</div><div class="note" id="hfStatus"></div>${IS_IOS?`<div class="note">Read the question, then answer out loud.</div>`:""}` : ""}
     ${mode==="listen" ? `<div class="vq-live" id="vqLive">Say your answer after the question is read. Start with “Sir” or “Ma’am.”</div><div class="note" id="vqMicMsg"></div>` : ""}
     ${mode==="dictate" ? `<div id="vqDictBox"><textarea id="vqText" rows="4" autocapitalize="sentences" placeholder="Tap here, then tap 🎤 on your keyboard and speak your answer. Start with “Sir” or “Ma’am.”" style="width:100%;font-family:Arial,sans-serif;font-size:16px;padding:10px;border:1px solid var(--border);border-radius:8px;margin-top:10px;"></textarea>
       <div class="card-actions" style="justify-content:flex-start;"><button class="btn gold" id="vqGradeBtn">Grade my answer</button></div>
@@ -2799,7 +2800,7 @@ function vqSummary(){
     mode.querySelector('option[value="listen"]').disabled = true;
   } else {
     sup.textContent = IS_IOS
-      ? "iPhone: use Hands-free. Tap Start once, then just answer each question out loud — the app grades you when you stop talking and moves on by itself. Questions are read aloud and shown on screen. Say “skip” to skip one. If the mic stops hearing you after a question is read, uncheck “Read questions aloud.”"
+      ? "iPhone: use Hands-free. Tap Start once, then just answer each question out loud — the app grades you when you stop talking and moves on by itself. Questions show on screen — iPhone turns the mic off whenever a web page speaks, so Hands-free can't read them aloud. Say “skip” to skip one. Want questions read aloud? Use “Speak my answer with keyboard dictation” instead."
       : "Tip: the first time, your browser will ask to use the microphone — tap Allow. Use a quiet spot for best results.";
   }
   if(store.prep.vqMode && !mode.querySelector(`option[value="${store.prep.vqMode}"]`).disabled) mode.value = store.prep.vqMode;
