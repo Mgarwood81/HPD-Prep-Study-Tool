@@ -14,6 +14,7 @@ On iPhone: open the link in Safari → Share → **Add to Home Screen**. It work
 - **Prep Sessions** – pre-academy Session 1–3 handouts with Recite mode
 - **Flashcards** – verbatim definitions, key terms, crime elements (NRS/HMC), 400 codes, other radio codes, phonetic alphabet and case law, in either direction
 - **Quiz** – multiple choice by week or cumulative
+- **Voice Quiz** – questions read aloud; answer out loud and the app grades you (verbatims word-for-word, crime elements element by element, Sir/Ma'am check). Works in Safari on iPhone and Chrome on Android/computer
 - **Reference** – searchable list of everything
 - **Class Required** (first tab) – required items for class uniformity with Amazon links
 - Read-aloud of definitions with "Sir" / "Ma'am"

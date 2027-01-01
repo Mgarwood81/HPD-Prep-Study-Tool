@@ -422,6 +422,17 @@
   .rep-ok{border:1px solid var(--green);background:#f3faf4;border-radius:8px;padding:10px 12px;margin:8px 0;font-family:Arial,sans-serif;font-size:13px;color:#245c2e;}
   .rep-alert a{color:var(--navy);font-weight:bold;}
   nav .tabdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-left:6px;vertical-align:middle;}
+  .vq-live{margin:10px 0;padding:12px;border:1px dashed var(--border);border-radius:8px;min-height:48px;font-family:Arial,sans-serif;font-size:15px;color:#333;background:#fafaf6;}
+  #vqMic.vq-on{background:#b3261e;color:#fff;}
+  .vq-score{font-family:Arial,sans-serif;font-weight:bold;padding:10px 12px;border-radius:8px;margin:10px 0 6px;font-size:15px;}
+  .vq-score.pass{background:#e6f4ea;color:#1e6b34;}
+  .vq-score.fail{background:#fdecea;color:#a1261c;}
+  .vq-answer{margin-top:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:15px;line-height:1.6;}
+  .vw-ok{color:#1e6b34;}
+  .vw-miss{color:#b3261e;font-weight:bold;text-decoration:underline;}
+  .vq-els{list-style:none;padding-left:0;margin:4px 0;}
+  .vq-els li{margin:3px 0;}
+  .vq-suggest{outline:3px solid var(--gold);outline-offset:2px;}
 </style>
 </head>
 <body>
@@ -441,6 +452,7 @@
   <button data-panel="prep">Prep Sessions</button>
   <button data-panel="flash">Flashcards</button>
   <button data-panel="quiz">Quiz</button>
+  <button data-panel="voice">Voice Quiz</button>
   <button data-panel="ref">Reference</button>
 </nav>
 <div id="audioBar" class="audiobar">
@@ -1118,6 +1130,54 @@ X X X X    X X X X    X X X X</pre>
     </div>
     <div id="qzHistory"></div>
     <div id="qzArea"></div>
+  </section>
+
+  <!-- VOICE QUIZ -->
+  <section id="voice" class="panel">
+    <h2 class="section-title">Voice Quiz</h2>
+    <div class="intro-box">
+      The app <strong>reads each question out loud</strong> and you answer out loud, like an inspection. In <strong>Speak my answer</strong> mode the app listens and grades you: verbatims are checked word-for-word (missed words show in red), crime elements are checked element by element plus the classification, and it checks that you opened and closed with “Sir” or “Ma’am.” In <strong>Say it, then reveal</strong> mode you answer out loud, tap Reveal, and grade yourself.
+    </div>
+    <div class="disclaimer" id="vqSupport"></div>
+    <div class="controls" id="vqSetup">
+      <label>Mode
+        <select id="vqMode">
+          <option value="listen">Speak my answer (app listens)</option>
+          <option value="reveal">Say it, then reveal</option>
+        </select>
+      </label>
+      <label>Category
+        <select id="vqCategory">
+          <option value="verbatim">Verbatim Definitions</option>
+          <option value="crime">Crime Elements</option>
+          <option value="elements">Key Terms</option>
+          <option value="code400">400 Codes</option>
+          <option value="miscCode">Other Radio Codes</option>
+          <option value="phonetic">Phonetic Alphabet</option>
+          <option value="mixed">Mixed</option>
+        </select>
+      </label>
+      <label>Codes &amp; phonetics
+        <select id="vqDir">
+          <option value="fwd">Code → meaning</option>
+          <option value="rev">Meaning → code</option>
+          <option value="both">Both</option>
+        </select>
+      </label>
+      <label>Week scope
+        <select id="vqWeekScope"></select>
+      </label>
+      <label>Questions
+        <select id="vqCount">
+          <option value="5">5</option>
+          <option value="10" selected>10</option>
+          <option value="20">20</option>
+        </select>
+      </label>
+      <label class="chip" style="align-self:flex-end;"><input type="checkbox" id="vqReadAns" checked> Read the answer aloud after</label>
+      <button class="btn gold" id="vqStart">Start voice quiz</button>
+    </div>
+    <div id="vqArea"></div>
   </section>
 
   <!-- REFERENCE -->
@@ -2240,6 +2300,302 @@ document.getElementById("resContent").addEventListener("change", e=>{
     });
     document.getElementById("knowCount").textContent = q ? (hits ? hits+" section"+(hits===1?"":"s")+" match" : "No matches") : "";
   });
+})();
+
+/* =========================================================
+   VOICE QUIZ (speech synthesis + speech recognition)
+   ========================================================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let vq = {items:[], i:0, results:[], rec:null, listening:false, finalText:"", interim:"", silenceT:null, graded:null};
+
+const VQ_STOP = new Set("a an the of or and to in on by any is be as at his her their its that this who which with for from into upon".split(" "));
+const ADDR = new Set(["sir","maam","mam","madam","mom","ma"]);
+const NUMW = {zero:"0",oh:"0",one:"1",two:"2",three:"3",four:"4",for:"4",five:"5",six:"6",seven:"7",eight:"8",ate:"8",nine:"9",ten:"10",eleven:"11",twelve:"12",thirteen:"13",fourteen:"14",fifteen:"15",sixteen:"16",seventeen:"17",eighteen:"18",nineteen:"19",twenty:"20",thirty:"30",forty:"40",fifty:"50",sixty:"60",seventy:"70",eighty:"80",ninety:"90"};
+const LETW = {ay:"a",eh:"a",bee:"b",be:"b",see:"c",sea:"c",si:"c",dee:"d",ee:"e",ef:"f",eff:"f",gee:"g",jee:"g",aitch:"h",eye:"i",jay:"j",kay:"k",el:"l",ell:"l",em:"m",en:"n",oh:"o",pee:"p",pea:"p",queue:"q",cue:"q",are:"r",ar:"r",es:"s",ess:"s",tee:"t",tea:"t",you:"u",vee:"v",ex:"x",why:"y",zee:"z",zed:"z"};
+
+function vqNorm(s){
+  return String(s).toLowerCase().replace(/&/g," and ").replace(/\bw\//g,"with ").replace(/['’]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+}
+function vqTok(s){ return vqNorm(s).split(" ").filter(Boolean); }
+function vqEq(a,b){ return a===b || (a.length>=5 && b.length>=5 && a.slice(0,5)===b.slice(0,5)); }
+// Which answer words appear, in order, in what was said (longest common subsequence)
+function vqMatch(ans, said){
+  const n=ans.length, m=said.length, dp=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--)
+    dp[i][j] = vqEq(ans[i],said[j]) ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j], dp[i][j+1]);
+  const hit = new Array(n).fill(false); let i=0,j=0;
+  while(i<n && j<m){ if(vqEq(ans[i],said[j])){ hit[i]=true; i++; j++; } else if(dp[i+1][j]>=dp[i][j+1]) i++; else j++; }
+  return hit;
+}
+// Turn spoken numbers/letters into a compact code string ("four fifteen bee" -> "415b")
+function vqCompact(s, lettersFirst){
+  const t = vqTok(s); let out = "";
+  t.forEach((w,k)=>{
+    if(w==="code"||w==="number") return;
+    if(w==="hundred"){ const nx=t[k+1]; if(!(nx && NUMW[nx])) out+="00"; return; }
+    if(w==="x"&&t[k+1]==="ray"){ out+="x"; return; }
+    if(lettersFirst && LETW[w]) out += LETW[w];
+    else if(NUMW[w]) out += NUMW[w];
+    else if(LETW[w] && w.length>1) out += LETW[w];
+    else out += w;
+  });
+  return out;
+}
+function vqAddr(saidTok){
+  return {open: ADDR.has(saidTok[0]||""), close: ADDR.has(saidTok[saidTok.length-1]||"")};
+}
+function stripAddr(t){ const a=t.slice(); while(a.length && ADDR.has(a[0])) a.shift(); while(a.length && ADDR.has(a[a.length-1])) a.pop(); return a; }
+
+function vqClsNeeds(cls){
+  const c = " "+cls.replace(/[^A-Za-z]+/g," ")+" ", need=[];
+  if(/ GM /.test(c) || /gross/i.test(cls)) need.push("gross");
+  if(/ M /.test(c) || (/misdemeanor/i.test(cls) && !/gross/i.test(cls))) need.push("misdemeanor");
+  if(/ F /.test(c) || /felony/i.test(cls)) need.push("felony");
+  return [...new Set(need)];
+}
+
+function vqGrade(item, said){
+  const saidTok = vqTok(said), addr = vqAddr(saidTok), body = stripAddr(saidTok);
+  const cat = item.category;
+  if((cat==="verbatim"||cat==="elements") && item.dir!=="rev"){
+    const ans = vqTok(item.plainBack), hit = vqMatch(ans, body);
+    const pct = ans.length ? Math.round(100*hit.filter(Boolean).length/ans.length) : 0;
+    const words = item.plainBack.replace(/\n?• /g," ").split(/\s+/).filter(Boolean);
+    // map display words to tokens
+    let ti=0; const html = words.map(w=>{
+      const n = vqTok(w).length; let ok = true;
+      for(let k=0;k<n;k++){ if(!hit[ti+k]) ok=false; } ti+=n;
+      return n ? `<span class="${ok?"vw-ok":"vw-miss"}">${escapeHtml(w)}</span>` : escapeHtml(w);
+    }).join(" ");
+    const missed = ans.filter((w,k)=>!hit[k]);
+    // Verbatims must be word-for-word: allow one slip for speech-to-text errors. Key terms: 80%.
+    const okWords = cat==="verbatim" ? missed.length<=1 : pct>=80;
+    return {pct, pass: okWords && addr.open && addr.close, addr, html,
+      note: missed.length ? `Missed or changed ${missed.length} word${missed.length>1?"s":""}: ${missed.slice(0,8).join(", ")}${missed.length>8?"…":""}.` : "Every word matched."};
+  }
+  if(cat==="crime"){
+    const c = item.crime, saidSet = body;
+    const els = c.items.filter(it=>it.t==="b"||it.t==="sub");
+    const rows = els.map(it=>{
+      const kw = vqTok(it.x).filter(w=>w.length>=3 && !VQ_STOP.has(w));
+      const got = kw.filter(w=>saidSet.some(s=>vqEq(w,s))).length;
+      const ok = kw.length===0 || got/kw.length>=0.6;
+      return {ok, text:it.x};
+    });
+    const needs = c.cls ? vqClsNeeds(c.cls) : [];
+    const clsOk = needs.every(w=>saidSet.some(s=>s===w || (w==="misdemeanor" && s.startsWith("misdem"))));
+    const hits = rows.filter(r=>r.ok).length;
+    const pct = Math.round(100*(hits + (needs.length? (clsOk?1:0):0)) / (rows.length + (needs.length?1:0) || 1));
+    const html = `<ul class="vq-els">${rows.map(r=>`<li class="${r.ok?"vw-ok":"vw-miss"}">${r.ok?"✓":"✕"} ${escapeHtml(r.text)}</li>`).join("")}` +
+      (needs.length? `<li class="${clsOk?"vw-ok":"vw-miss"}">${clsOk?"✓":"✕"} Classification: ${escapeHtml(c.cls)}</li>`:"") + `</ul>`;
+    return {pct, pass: pct>=80 && clsOk && addr.open && addr.close, addr, html,
+      note:`${hits} of ${rows.length} elements${needs.length? (clsOk?" + classification":" — classification missing"):""}. Elements don't have to be word-for-word.`};
+  }
+  // Short answers: codes, phonetics, reverse items
+  const target = item.plainBack;
+  let ok;
+  const tComp = vqCompact(target.replace(/^code\s*/i,""), false);
+  if(/^[A-Za-z0-9 -]{1,9}$/.test(target) && tComp.length<=8){
+    const a = vqCompact(body.join(" "), false), b = vqCompact(body.join(" "), true);
+    const hitC = x => x===tComp || (tComp.length>=3 && x.includes(tComp));
+    ok = hitC(a) || hitC(b);
+    if(!ok && tComp.length===1) ok = body.some(w=>w===tComp || LETW[w]===tComp);
+  } else {
+    const ans = vqTok(target).filter(w=>!VQ_STOP.has(w)), hit = ans.map(w=>body.some(s=>vqEq(w,s)));
+    ok = ans.length ? hit.filter(Boolean).length/ans.length >= 0.7 : false;
+  }
+  return {pct: ok?100:0, pass: ok, addr, html:`<p style="font-size:18px;font-weight:bold;color:var(--navy);">${escapeHtml(target)}</p>`,
+    note: ok ? "Correct." : "That didn't match.", short:true};
+}
+
+function vqSpeakable(item){
+  const spellCode = c => {
+    const readable = /^(ADMIN|COURT|EQUIP|TRAIN|FALSE|CITE|INFO|WARN|SET|DRILL|TEST|WATCH|CLEAR|COMP)$/;
+    if(readable.test(c)) return c.toLowerCase();
+    return c.replace(/^CODE/i,"code ").replace(/([0-9])/g," $1 ").replace(/([A-Z])/g," $1 ").replace(/\s+/g," ").trim();
+  };
+  const cat = item.category, f = item.front;
+  if(item.dir==="rev"){
+    if(cat==="code400"||cat==="miscCode") return {text:`What is the code for: ${f}?`, say:`What is the code for ${f}?`};
+    if(cat==="phonetic") return {text:`Which letter is "${f}"?`, say:`Which letter is ${f}?`};
+  }
+  if(cat==="verbatim") return {text:`Recite the verbatim definition of ${f}.`, say:`Recite the verbatim definition of ${f.toLowerCase()}.`};
+  if(cat==="elements") return {text:`Define ${f}.`, say:`Define ${f.toLowerCase()}.`};
+  if(cat==="crime") return {text:`State the elements and classification of ${f}.`, say:`State the elements and classification of ${f.toLowerCase()}.`};
+  if(cat==="code400"||cat==="miscCode") return /^code/i.test(f)
+    ? {text:`What is ${f.replace(/^CODE/,"Code ")}?`, say:`What is ${spellCode(f)}?`}
+    : {text:`What is code ${f}?`, say:`What is code ${spellCode(f)}?`};
+  if(cat==="phonetic") return {text:`What is the department phonetic for the letter ${f}?`, say:`What is the phonetic for the letter ${f}?`};
+  return {text:f, say:f};
+}
+
+function vqSay(text, done){
+  if(!TTS_OK){ if(done) done(); return; }
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = Number(document.getElementById("audRate").value); u.lang = "en-US";
+  const v = window.speechSynthesis.getVoices().find(x=>/^en[-_]US/i.test(x.lang)); if(v) u.voice = v;
+  let fired = false; const fin = ()=>{ if(!fired){ fired=true; if(done) done(); } };
+  u.onend = fin; u.onerror = fin;
+  window.speechSynthesis.speak(u);
+  setTimeout(()=>{ if(!window.speechSynthesis.speaking) fin(); }, 12000 + text.length*80);
+}
+
+function vqStopListening(){
+  clearTimeout(vq.silenceT);
+  if(vq.rec){ try{ vq.rec.onend=null; vq.rec.stop(); }catch(e){} }
+  vq.rec=null; vq.listening=false;
+}
+function vqListen(){
+  if(!SR) return;
+  vqStopListening();
+  vq.finalText=""; vq.interim="";
+  const rec = new SR(); vq.rec = rec;
+  rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
+  const longAns = ["verbatim","elements","crime"].includes(vq.items[vq.i].category) && vq.items[vq.i].dir!=="rev";
+  rec.onresult = e=>{
+    let fin="", inter="";
+    for(let k=0;k<e.results.length;k++){ const r=e.results[k]; if(r.isFinal) fin+=r[0].transcript+" "; else inter+=r[0].transcript; }
+    vq.finalText = fin; vq.interim = inter;
+    const box = document.getElementById("vqLive"); if(box) box.textContent = (fin+inter).trim() || "…";
+    clearTimeout(vq.silenceT);
+    vq.silenceT = setTimeout(()=>vqFinish(), longAns ? 3500 : 1800);
+  };
+  rec.onerror = e=>{
+    vq.listening=false;
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+      document.getElementById("vqMicMsg").innerHTML = "Microphone access was blocked. Allow the microphone for this site in your browser settings, or switch Mode to “Say it, then reveal.”";
+    } else if(e.error==="no-speech"){
+      document.getElementById("vqMicMsg").textContent = "I didn't hear anything. Tap the mic to try again.";
+    }
+    vqShowMic(true);
+  };
+  rec.onend = ()=>{ vq.listening=false; if((vq.finalText+vq.interim).trim()) vqFinish(); else vqShowMic(true); };
+  try{ rec.start(); vq.listening=true; vqShowMic(false); }
+  catch(e){ vqShowMic(true); }
+}
+function vqShowMic(idle){
+  const b = document.getElementById("vqMic"), d = document.getElementById("vqDone");
+  if(!b) return;
+  b.textContent = idle ? "🎤 Tap to answer" : "● Listening… (tap to stop)";
+  b.classList.toggle("vq-on", !idle);
+  if(d) d.style.display = idle ? "none" : "";
+}
+function vqFinish(){
+  if(vq.graded) return;
+  const said = (vq.finalText + " " + vq.interim).trim();
+  vqStopListening();
+  if(!said){ vqShowMic(true); return; }
+  vq.graded = vqGrade(vq.items[vq.i], said);
+  vqRenderResult(said);
+}
+
+function vqRenderQuestion(){
+  const area = document.getElementById("vqArea");
+  if(vq.i >= vq.items.length) return vqSummary();
+  const item = vq.items[vq.i], q = vqSpeakable(item), mode = document.getElementById("vqMode").value;
+  vq.graded = null;
+  area.innerHTML = `<div class="quiz-question">
+    <div class="qcat">${escapeHtml(item.catLabel)}${item.weeks&&item.weeks.length? " · "+weekLabel(item.weeks):""} · Question ${vq.i+1} of ${vq.items.length}</div>
+    <div class="qtext">${escapeHtml(q.text)}</div>
+    <div class="card-actions" style="justify-content:flex-start;">
+      <button class="btn outline" id="vqRepeat">🔁 Repeat question</button>
+      ${mode==="listen" ? `<button class="btn gold" id="vqMic">🎤 Tap to answer</button><button class="btn outline" id="vqDone" style="display:none;">Done</button>` : `<button class="btn gold" id="vqReveal">Reveal answer</button>`}
+      <button class="btn outline" id="vqSkip">Skip</button>
+    </div>
+    ${mode==="listen" ? `<div class="vq-live" id="vqLive">Say your answer after the question is read. Start with “Sir” or “Ma’am.”</div><div class="note" id="vqMicMsg"></div>` : ""}
+    <div id="vqResult"></div>
+  </div>`;
+  document.getElementById("vqRepeat").onclick = ()=>{ vqStopListening(); vqShowMic(true); vqSay(q.say); };
+  document.getElementById("vqSkip").onclick = ()=>{ vqStopListening(); stopSpeech(); vq.results.push({item, got:false, skipped:true}); vq.i++; vqRenderQuestion(); };
+  if(mode==="listen"){
+    document.getElementById("vqMic").onclick = ()=>{ if(vq.listening) vqFinish(); else { window.speechSynthesis && window.speechSynthesis.cancel(); vqListen(); } };
+    document.getElementById("vqDone").onclick = ()=>vqFinish();
+    vqSay(q.say, ()=>{ if(document.getElementById("vqMic") && !vq.graded) vqListen(); });
+  } else {
+    document.getElementById("vqReveal").onclick = ()=>vqRenderResult(null);
+    vqSay(q.say);
+  }
+}
+
+function vqRenderResult(said){
+  const item = vq.items[vq.i], g = vq.graded;
+  const box = document.getElementById("vqResult");
+  const answerHtml = g ? g.html : item.backHtml;
+  let h = "";
+  if(said!==null && g){
+    const addrNote = (item.category==="verbatim"||item.category==="elements"||item.category==="crime") && item.dir!=="rev"
+      ? ` · ${g.addr.open?"✓":"✕"} opened with Sir/Ma’am · ${g.addr.close?"✓":"✕"} closed with Sir/Ma’am` : "";
+    h += `<div class="vq-score ${g.pass?"pass":"fail"}">${g.pass?"✓ Looks right":"✕ Not quite"}${g.short?"":" — "+g.pct+"%"}${addrNote}</div>`;
+    h += `<div class="note"><strong>You said:</strong> “${escapeHtml(said)}”</div>`;
+    h += `<div class="note">${escapeHtml(g.note)}</div>`;
+  }
+  h += `<div class="vq-answer"><div class="note"><strong>Correct answer:</strong></div>${answerHtml}</div>`;
+  h += `<div class="card-actions">
+      <button class="btn red" id="vqMiss">✕ Missed it</button>
+      <button class="btn green" id="vqGot">✓ Got it</button>
+      ${said!==null ? `<button class="btn outline" id="vqRetry">Try again</button>` : ""}
+    </div>`;
+  if(g) h += `<div class="note" style="text-align:center;">Speech-to-text isn't perfect — override the grade if it misheard you.</div>`;
+  box.innerHTML = h;
+  const btns = document.querySelectorAll("#vqArea .card-actions")[0];
+  if(btns){ const r=document.getElementById("vqReveal"); if(r) r.style.display="none"; const m=document.getElementById("vqMic"); if(m) m.style.display="none"; const d=document.getElementById("vqDone"); if(d) d.style.display="none"; }
+  if(g){ (g.pass ? document.getElementById("vqGot") : document.getElementById("vqMiss")).classList.add("vq-suggest"); }
+  const next = got=>{ stopSpeech(); recordResult(item, got); vq.results.push({item, got, pct:g?g.pct:null}); vq.i++; vqRenderQuestion(); };
+  document.getElementById("vqGot").onclick = ()=>next(true);
+  document.getElementById("vqMiss").onclick = ()=>next(false);
+  const rt = document.getElementById("vqRetry");
+  if(rt) rt.onclick = ()=>{ vq.graded=null; box.innerHTML=""; const m=document.getElementById("vqMic"); if(m) m.style.display=""; vqListen(); };
+  if(document.getElementById("vqReadAns").checked){
+    vqSay("The answer is. " + item.plainBack.replace(/\n?• /g,". "));
+  }
+}
+
+function vqSummary(){
+  stopSpeech(); vqStopListening();
+  const got = vq.results.filter(r=>r.got).length, tot = vq.results.length;
+  const missed = vq.results.filter(r=>!r.got);
+  document.getElementById("vqArea").innerHTML = `<div class="quiz-summary">
+      <div class="bigscore">${got} / ${tot}</div>
+      <p>${tot? Math.round(100*got/tot):0}% — ${got===tot?"outstanding.":"keep drilling the ones below."}</p>
+      <button class="btn gold" id="vqAgain">Start another voice quiz</button>
+    </div>
+    ${missed.length? `<h3 style="font-family:Arial,sans-serif;color:var(--navy);margin-top:20px;">Review</h3>` + missed.map(r=>`
+      <div class="review-item"><div class="rq">${escapeHtml(vqSpeakable(r.item).text)}${r.skipped?" (skipped)":""}</div>
+      <div>${r.item.backHtml}</div></div>`).join("") : ""}`;
+  document.getElementById("vqAgain").onclick = ()=>{ vq.items=[]; document.getElementById("vqArea").innerHTML=""; };
+  vqSay(`You got ${got} out of ${tot}.`);
+}
+
+(function(){
+  populateWeekSelect(document.getElementById("vqWeekScope"));
+  const sup = document.getElementById("vqSupport"), mode = document.getElementById("vqMode");
+  if(!TTS_OK){
+    sup.textContent = "This browser can't read questions aloud. Questions will show on screen only.";
+  } else if(!SR){
+    sup.textContent = "This browser can't listen to your answers, so the quiz uses “Say it, then reveal.” For the app to grade you, open the site in Safari (iPhone) or Chrome (Android/computer). If you opened it from the Home Screen icon, try it in Safari.";
+    mode.value = "reveal"; mode.querySelector('option[value="listen"]').disabled = true;
+  } else {
+    sup.textContent = "Tip: the first time, your browser will ask to use the microphone — tap Allow. Use a quiet spot for best results.";
+  }
+  const sync = ()=>{ const c=document.getElementById("vqCategory").value; document.getElementById("vqDir").disabled = !["code400","miscCode","phonetic","mixed"].includes(c); };
+  document.getElementById("vqCategory").addEventListener("change", sync); sync();
+  document.getElementById("vqStart").addEventListener("click", ()=>{
+    const cat = document.getElementById("vqCategory").value, dir = document.getElementById("vqDir").value;
+    const scope = document.getElementById("vqWeekScope").value, n = Number(document.getElementById("vqCount").value);
+    let base = (cat==="mixed" ? ["verbatim","crime","elements","code400","miscCode","phonetic"].flatMap(c=>buildPool(c)) : buildPool(cat))
+      .filter(it=>weekMatches(it.weeks, scope));
+    if(!base.length){ document.getElementById("vqArea").innerHTML = `<p class="no-results">Nothing in that week scope for this category. Try a different week or category.</p>`; return; }
+    vq.items = pick(base, Math.min(n, base.length)).map(it=>{
+      const shortCat = ["code400","miscCode","phonetic"].includes(it.category);
+      const d = shortCat ? (dir==="both" ? (Math.random()<0.5?"fwd":"rev") : dir) : "fwd";
+      return orient(it, d);
+    });
+    vq.i = 0; vq.results = [];
+    vqRenderQuestion();
+    document.getElementById("vqArea").scrollIntoView({behavior:"smooth", block:"start"});
+  });
+  document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{ if(b.dataset.panel!=="voice") vqStopListening(); }));
 })();
 
 /* =========================================================
