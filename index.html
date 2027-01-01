@@ -1174,7 +1174,6 @@ X X X X    X X X X    X X X X</pre>
           <option value="20">20</option>
         </select>
       </label>
-      <label class="chip" style="align-self:flex-end;"><input type="checkbox" id="vqReadAns" checked> Read the answer aloud after</label>
       <button class="btn gold" id="vqStart">Start voice quiz</button>
     </div>
     <div id="vqArea"></div>
@@ -2546,9 +2545,7 @@ function vqRenderResult(said){
   document.getElementById("vqMiss").onclick = ()=>next(false);
   const rt = document.getElementById("vqRetry");
   if(rt) rt.onclick = ()=>{ vq.graded=null; box.innerHTML=""; const m=document.getElementById("vqMic"); if(m) m.style.display=""; vqListen(); };
-  if(document.getElementById("vqReadAns").checked){
-    vqSay("The answer is. " + item.plainBack.replace(/\n?• /g,". "));
-  }
+  stopSpeech();
 }
 
 function vqSummary(){
