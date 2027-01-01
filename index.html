@@ -433,6 +433,8 @@
   .vq-els{list-style:none;padding-left:0;margin:4px 0;}
   .vq-els li{margin:3px 0;}
   .vq-suggest{outline:3px solid var(--gold);outline-offset:2px;}
+  .hf-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#b3261e;margin-right:6px;vertical-align:middle;animation:hfp 1.2s infinite;}
+  @keyframes hfp{50%{opacity:.3}}
 </style>
 </head>
 <body>
@@ -1136,13 +1138,14 @@ X X X X    X X X X    X X X X</pre>
   <section id="voice" class="panel">
     <h2 class="section-title">Voice Quiz</h2>
     <div class="intro-box">
-      The app <strong>reads each question out loud</strong> and you answer out loud, like an inspection. In <strong>Speak my answer</strong> mode the app listens and grades you: verbatims are checked word-for-word (missed words show in red), crime elements are checked element by element plus the classification, and it checks that you opened and closed with “Sir” or “Ma’am.” <strong>Keyboard dictation</strong> works the same way but uses your phone's own dictation (tap 🎤 on the keyboard) — the most reliable choice on iPhone. In <strong>Say it, then reveal</strong> mode you answer out loud, tap Reveal, and grade yourself.
+      The app <strong>reads each question out loud</strong> and you answer out loud, like an inspection. In <strong>Hands-free</strong> mode you tap Start once and just talk — it grades each answer when you stop and moves on by itself. In <strong>Speak my answer</strong> mode you tap 🎤 for each question. Either way the app grades you: verbatims are checked word-for-word (missed words show in red), crime elements are checked element by element plus the classification, and it checks that you opened and closed with “Sir” or “Ma’am.” <strong>Keyboard dictation</strong> works the same way but uses your phone's own dictation (tap 🎤 on the keyboard) — the most reliable choice on iPhone. In <strong>Say it, then reveal</strong> mode you answer out loud, tap Reveal, and grade yourself.
     </div>
     <div class="disclaimer" id="vqSupport"></div>
     <div class="controls" id="vqSetup">
       <label>Mode
         <select id="vqMode">
-          <option value="dictate">Speak with keyboard dictation (best on iPhone)</option>
+          <option value="handsfree">Hands-free (tap Start once, then just talk)</option>
+          <option value="dictate">Speak with keyboard dictation</option>
           <option value="listen">Speak my answer (app listens)</option>
           <option value="reveal">Say it, then reveal</option>
         </select>
@@ -2563,6 +2566,93 @@ function vqFinish(){
   vqRenderResult(said);
 }
 
+/* ---- Hands-free: ONE listening session for the whole quiz (iPhone allows only one per page load) ---- */
+const hf = {rec:null, on:false, words:[], base:0, ignore:true, silenceT:null, advT:null, tickT:null, watch:null};
+function hfTextNow(e){
+  let full = "";
+  for(let k=0;k<e.results.length;k++) full += e.results[k][0].transcript + " ";
+  return full;
+}
+function hfStart(){
+  if(!SR) return false;
+  if(hf.on && hf.rec) return true;
+  const r = new SR(); hf.rec = r;
+  r.lang = "en-US"; r.continuous = true; r.interimResults = true;
+  r.onstart = ()=>{ if(r!==hf.rec) return; hf.on = true; clearTimeout(hf.watch); hfStatus(); };
+  r.onresult = e=>{
+    if(r!==hf.rec) return;
+    hf.words = vqTok(hfTextNow(e));
+    if(hf.base > hf.words.length) hf.base = hf.words.length; // recognizer revised earlier text
+    if(hf.ignore) return;
+    const ans = hf.words.slice(hf.base).join(" ");
+    const box = document.getElementById("vqLive"); if(box) box.textContent = ans || "Listening…";
+    if(!ans) return;
+    if(/^(skip|next|pass)$/.test(ans.trim())){ hf.ignore = true; document.getElementById("vqSkip")?.click(); return; }
+    const it = vq.items[vq.i], longAns = it && ["verbatim","elements","crime"].includes(it.category) && it.dir!=="rev";
+    clearTimeout(hf.silenceT);
+    hf.silenceT = setTimeout(hfFinish, longAns ? 3500 : 1800);
+  };
+  r.onerror = e=>{ if(r!==hf.rec) return; if(e.error==="not-allowed"||e.error==="service-not-allowed"){ hf.denied = true; } };
+  r.onend = ()=>{ if(r!==hf.rec) return; hf.on = false; hf.rec = null; hfStatus(); };
+  try{
+    r.start();
+    clearTimeout(hf.watch);
+    hf.watch = setTimeout(()=>{ if(!hf.on) hfStatus(); }, 3000);
+    return true;
+  }catch(e){ hf.rec = null; hfStatus(); return false; }
+}
+// On iPhone the one session is kept open (just ignored) between quizzes, because a new one would be deaf.
+function hfStop(hard){
+  clearTimeout(hf.silenceT); clearTimeout(hf.advT); clearInterval(hf.tickT); clearTimeout(hf.watch);
+  hf.ignore = true;
+  if(hard || !IS_IOS){ const r = hf.rec; hf.rec = null; hf.on = false; if(r){ try{ r.abort(); }catch(e){} } }
+}
+// Show "listening" or a Resume button when the session has dropped
+function hfStatus(){
+  const el = document.getElementById("hfStatus"); if(!el) return;
+  if(hf.on){ el.innerHTML = `<span class="hf-dot"></span> Mic on — just talk. Say “skip” to skip a question.`; return; }
+  el.innerHTML = `<strong>The microphone stopped.</strong> <button class="btn gold" id="hfResume" type="button">🎤 Resume listening</button>
+    <div class="note" style="margin-top:6px;">${IS_IOS ? "If Resume doesn't bring it back, reload the page — you'll get a button to pick up at this same question (iPhone allows one listening session per page load)." : "Check that the microphone is allowed for this site."}</div>`;
+  document.getElementById("hfResume").onclick = ()=>{ hfStart(); hf.base = hf.words.length; };
+}
+function hfBeginQuestion(speakFn){
+  hf.ignore = true; clearTimeout(hf.silenceT);
+  const go = ()=>{ hf.base = hf.words.length; hf.ignore = false; const box=document.getElementById("vqLive"); if(box) box.textContent = "Listening… answer now."; };
+  // iPhone: reading aloud kills the mic, so questions are silent there in hands-free mode.
+  if(speakFn && !IS_IOS && document.getElementById("vqTTS").checked) speakFn(()=>setTimeout(go, 250)); else go();
+}
+function hfFinish(){
+  if(vq.graded || hf.ignore) return;
+  const said = hf.words.slice(hf.base).join(" ").trim();
+  if(!said) return;
+  hf.ignore = true; clearTimeout(hf.silenceT);
+  vq.graded = vqGrade(vq.items[vq.i], said);
+  vqRenderResult(said);
+}
+// Save progress so a reload (needed on iPhone if the mic drops) can pick up where you left off
+function hfKey(it){ return {c:it.category, d:it.dir||"fwd", f: it.dir==="rev" ? it.plainBack : it.front, k: it.crime ? it.crime.code : ""}; }
+function hfFind(k){ const x = buildPool(k.c).find(p=>p.front===k.f && (!k.k || (p.crime && p.crime.code===k.k))); return x ? orient(x, k.d) : null; }
+function hfSave(){
+  try{ sessionStorage.setItem("vqResume", JSON.stringify({items:vq.items.map(hfKey), i:vq.i, results:vq.results.map(r=>({k:hfKey(r.item), got:r.got, skipped:!!r.skipped}))})); }catch(e){}
+}
+function hfClearSave(){ try{ sessionStorage.removeItem("vqResume"); }catch(e){} }
+function hfOfferResume(){
+  let d=null; try{ d = JSON.parse(sessionStorage.getItem("vqResume")||"null"); }catch(e){}
+  if(!d || !d.items || d.i>=d.items.length) return;
+  const area = document.getElementById("vqArea");
+  area.innerHTML = `<div class="rep-alert"><strong>Pick up your hands-free quiz?</strong> You were on question ${d.i+1} of ${d.items.length}.<br>
+    <div class="card-actions" style="justify-content:flex-start;"><button class="btn gold" id="hfResumeQuiz">🎤 Resume quiz</button><button class="btn outline" id="hfDiscard">Start over</button></div></div>`;
+  document.getElementById("hfResumeQuiz").onclick = ()=>{
+    const items = d.items.map(hfFind);
+    if(items.some(x=>!x)){ hfClearSave(); area.innerHTML=""; return; }
+    vq.items = items; vq.i = d.i;
+    vq.results = d.results.map(r=>({item:hfFind(r.k), got:r.got, skipped:r.skipped})).filter(r=>r.item);
+    document.getElementById("vqMode").value = "handsfree";
+    hfStart(); vqRenderQuestion();
+  };
+  document.getElementById("hfDiscard").onclick = ()=>{ hfClearSave(); area.innerHTML=""; };
+}
+
 function vqRenderQuestion(){
   const area = document.getElementById("vqArea");
   if(vq.i >= vq.items.length) return vqSummary();
@@ -2572,10 +2662,13 @@ function vqRenderQuestion(){
     <div class="qcat">${escapeHtml(item.catLabel)}${item.weeks&&item.weeks.length? " · "+weekLabel(item.weeks):""} · Question ${vq.i+1} of ${vq.items.length}</div>
     <div class="qtext">${escapeHtml(q.text)}</div>
     <div class="card-actions" style="justify-content:flex-start;">
-      <button class="btn outline" id="vqRepeat">🔁 Repeat question</button>
+      <button class="btn outline" id="vqRepeat" ${mode==="handsfree"&&IS_IOS?'style="display:none;"':""}>🔁 Repeat question</button>
+      ${mode==="handsfree" ? `<button class="btn outline" id="hfGradeNow">Grade now</button>` : ""}
       ${mode==="listen" ? `<button class="btn gold" id="vqMic">🎤 Tap to answer</button><button class="btn outline" id="vqDone" style="display:none;">Done</button>` : mode==="dictate" ? "" : `<button class="btn gold" id="vqReveal">Reveal answer</button>`}
       <button class="btn outline" id="vqSkip">Skip</button>
+      ${mode==="handsfree" ? `<button class="btn outline" id="hfEnd">End quiz</button>` : ""}
     </div>
+    ${mode==="handsfree" ? `<div class="vq-live" id="vqLive">Listening… answer now.</div><div class="note" id="hfStatus"></div>` : ""}
     ${mode==="listen" ? `<div class="vq-live" id="vqLive">Say your answer after the question is read. Start with “Sir” or “Ma’am.”</div><div class="note" id="vqMicMsg"></div>` : ""}
     ${mode==="dictate" ? `<div id="vqDictBox"><textarea id="vqText" rows="4" autocapitalize="sentences" placeholder="Tap here, then tap 🎤 on your keyboard and speak your answer. Start with “Sir” or “Ma’am.”" style="width:100%;font-family:Arial,sans-serif;font-size:16px;padding:10px;border:1px solid var(--border);border-radius:8px;margin-top:10px;"></textarea>
       <div class="card-actions" style="justify-content:flex-start;"><button class="btn gold" id="vqGradeBtn">Grade my answer</button></div>
@@ -2585,6 +2678,16 @@ function vqRenderQuestion(){
   document.getElementById("vqRepeat").onclick = ()=>{ vqStopListening(); vqShowMic(true); vqSay(q.say); };
   document.getElementById("vqSkip").onclick = ()=>{ vqStopListening(true); stopSpeech(); vq.results.push({item, got:false, skipped:true}); vq.i++; vqRenderQuestion(); };
   const speakQ = (cb)=>{ if(document.getElementById("vqTTS").checked) vqSay(q.say, cb); else if(cb) cb(); };
+  if(mode==="handsfree"){
+    hfSave();
+    document.getElementById("vqRepeat").onclick = ()=>hfBeginQuestion(cb=>vqSay(q.say, cb));
+    document.getElementById("hfGradeNow").onclick = ()=>hfFinish();
+    document.getElementById("hfEnd").onclick = ()=>{ hfStop(); vqSummary(); };
+    if(!hf.rec) hfStart();
+    hfStatus();
+    hfBeginQuestion(cb=>vqSay(q.say, cb));
+    return;
+  }
   if(mode==="dictate"){
     document.getElementById("vqRepeat").onclick = ()=>vqSay(q.say);
     document.getElementById("vqGradeBtn").onclick = ()=>{
@@ -2633,22 +2736,36 @@ function vqRenderResult(said){
   const btns = document.querySelectorAll("#vqArea .card-actions")[0];
   if(btns){ const r=document.getElementById("vqReveal"); if(r) r.style.display="none"; const m=document.getElementById("vqMic"); if(m) m.style.display="none"; const d=document.getElementById("vqDone"); if(d) d.style.display="none"; }
   if(g){ (g.pass ? document.getElementById("vqGot") : document.getElementById("vqMiss")).classList.add("vq-suggest"); }
-  const next = got=>{ stopSpeech(); recordResult(item, got); vq.results.push({item, got, pct:g?g.pct:null}); vq.i++; vqRenderQuestion(); };
+  const next = got=>{ clearTimeout(hf.advT); clearInterval(hf.tickT); stopSpeech(); recordResult(item, got); vq.results.push({item, got, pct:g?g.pct:null}); vq.i++; vqRenderQuestion(); };
+  const hands = document.getElementById("vqMode").value==="handsfree";
+  if(hands && g){
+    const long = !g.short, secs = g.pass ? (long?4:2) : (long?7:4);
+    const bar = document.createElement("div"); bar.className = "note"; bar.style.textAlign = "center"; bar.id = "hfNext";
+    box.appendChild(bar);
+    let left = secs;
+    const paint = ()=>{ bar.innerHTML = `Next question in ${left}s — counting it as <strong>${g.pass?"Got it":"Missed it"}</strong>. <a href="#" id="hfPause">Pause</a>`; 
+      const pz=document.getElementById("hfPause"); if(pz) pz.onclick = ev=>{ ev.preventDefault(); clearTimeout(hf.advT); clearInterval(hf.tickT); bar.textContent = "Paused — tap Got it or Missed it to continue."; }; };
+    paint();
+    hf.tickT = setInterval(()=>{ left--; if(left>0) paint(); }, 1000);
+    hf.advT = setTimeout(()=>next(g.pass), secs*1000);
+  }
   document.getElementById("vqGot").onclick = ()=>next(true);
   document.getElementById("vqMiss").onclick = ()=>next(false);
   const rt = document.getElementById("vqRetry");
   const gb = document.getElementById("vqGradeBtn"); if(gb) gb.style.display="none";
   if(rt) rt.onclick = ()=>{
     vq.graded=null; box.innerHTML="";
+    clearTimeout(hf.advT); clearInterval(hf.tickT);
     const t=document.getElementById("vqText");
     if(t){ t.value=""; if(gb) gb.style.display=""; t.focus(); return; }
+    if(document.getElementById("vqMode").value==="handsfree"){ hfBeginQuestion(null); return; }
     const m=document.getElementById("vqMic"); if(m) m.style.display=""; vqListen();
   };
   stopSpeech();
 }
 
 function vqSummary(){
-  stopSpeech(); vqStopListening();
+  stopSpeech(); vqStopListening(); hfStop(); hfClearSave();
   const got = vq.results.filter(r=>r.got).length, tot = vq.results.length;
   const missed = vq.results.filter(r=>!r.got);
   document.getElementById("vqArea").innerHTML = `<div class="quiz-summary">
@@ -2673,11 +2790,12 @@ function vqSummary(){
     mode.querySelector('option[value="listen"]').disabled = true;
   } else {
     sup.textContent = IS_IOS
-      ? "iPhone: use “Speak with keyboard dictation” — after the question is read, tap the answer box, tap 🎤 on your keyboard, speak, then tap Grade. (Safari's built-in listening often stops working after the first question on iPhone.)"
+      ? "iPhone: use Hands-free. Tap Start once, then just answer each question out loud — the app grades you when you stop talking and moves on by itself. Questions show on screen (reading aloud turns the iPhone mic off). Say “skip” to skip one."
       : "Tip: the first time, your browser will ask to use the microphone — tap Allow. Use a quiet spot for best results.";
   }
   if(store.prep.vqMode && !mode.querySelector(`option[value="${store.prep.vqMode}"]`).disabled) mode.value = store.prep.vqMode;
-  else if(IS_IOS || !SR) mode.value = "dictate";
+  else if(!SR) mode.value = "dictate";
+  else mode.value = IS_IOS ? "handsfree" : "listen";
   mode.addEventListener("change", ()=>{ store.prep.vqMode = mode.value; saveStore(); });
   const ttsBox = document.getElementById("vqTTS");
   ttsBox.checked = store.prep.vqTTS!==false;
@@ -2692,6 +2810,8 @@ function vqSummary(){
     document.getElementById("vqAvail").textContent = n + " item" + (n===1?"":"s") + " in this scope";
   };
   ["vqCategory","vqWeekScope"].forEach(id=>document.getElementById(id).addEventListener("change", sync)); sync();
+  if(!SR) mode.querySelector('option[value="handsfree"]').disabled = true;
+  hfOfferResume();
   document.getElementById("vqStart").addEventListener("click", ()=>{
     const cat = document.getElementById("vqCategory").value, dir = document.getElementById("vqDir").value;
     const scope = document.getElementById("vqWeekScope").value, n = Number(document.getElementById("vqCount").value);
@@ -2704,10 +2824,11 @@ function vqSummary(){
       return orient(it, d);
     });
     vq.i = 0; vq.results = [];
+    if(document.getElementById("vqMode").value==="handsfree"){ hfClearSave(); hfStop(); hfStart(); }
     vqRenderQuestion();
     document.getElementById("vqArea").scrollIntoView({behavior:"smooth", block:"start"});
   });
-  document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{ if(b.dataset.panel!=="voice") vqStopListening(true); }));
+  document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{ if(b.dataset.panel!=="voice"){ vqStopListening(true); hfStop(); } }));
 })();
 
 /* =========================================================
