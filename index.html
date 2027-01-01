@@ -1181,6 +1181,7 @@ X X X X    X X X X    X X X X</pre>
           <option value="inorder">In order (like the study guide)</option>
         </select>
       </label>
+      <label class="chip" style="align-self:flex-end;"><input type="checkbox" id="vqAuto"> Start listening automatically after each question</label>
       <button class="btn gold" id="vqStart">Start voice quiz</button>
       <span class="progress-line" id="vqAvail" style="align-self:center;"></span>
     </div>
@@ -2477,38 +2478,63 @@ function vqSay(text, done){
   setTimeout(()=>{ if(!window.speechSynthesis.speaking) fin(); }, 12000 + text.length*80);
 }
 
-function vqStopListening(){
-  clearTimeout(vq.silenceT);
-  if(vq.rec){ try{ vq.rec.onend=null; vq.rec.stop(); }catch(e){} }
-  vq.rec=null; vq.listening=false;
-}
-function vqListen(){
-  if(!SR) return;
-  vqStopListening();
-  vq.finalText=""; vq.interim="";
-  const rec = new SR(); vq.rec = rec;
-  rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
-  const longAns = ["verbatim","elements","crime"].includes(vq.items[vq.i].category) && vq.items[vq.i].dir!=="rev";
-  rec.onresult = e=>{
+// One recognizer for the whole quiz. iPhone Safari is unreliable when a new one is created
+// before the old one has fully closed, and it only lets a page start listening right after a tap.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+let vqRec = null, vqState = "idle", vqPending = false, vqWatch = null;
+function vqRecognizer(){
+  if(vqRec || !SR) return vqRec;
+  vqRec = new SR();
+  vqRec.lang = "en-US"; vqRec.continuous = true; vqRec.interimResults = true;
+  vqRec.onstart = ()=>{ vqState = "listening"; clearTimeout(vqWatch); vq.listening = true; vqShowMic(false); };
+  vqRec.onresult = e=>{
     let fin="", inter="";
     for(let k=0;k<e.results.length;k++){ const r=e.results[k]; if(r.isFinal) fin+=r[0].transcript+" "; else inter+=r[0].transcript; }
     vq.finalText = fin; vq.interim = inter;
     const box = document.getElementById("vqLive"); if(box) box.textContent = (fin+inter).trim() || "…";
+    const it = vq.items[vq.i], longAns = it && ["verbatim","elements","crime"].includes(it.category) && it.dir!=="rev";
     clearTimeout(vq.silenceT);
     vq.silenceT = setTimeout(()=>vqFinish(), longAns ? 3500 : 1800);
   };
-  rec.onerror = e=>{
-    vq.listening=false;
-    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
-      document.getElementById("vqMicMsg").innerHTML = "Microphone access was blocked. Allow the microphone for this site in your browser settings, or switch Mode to “Say it, then reveal.”";
-    } else if(e.error==="no-speech"){
-      document.getElementById("vqMicMsg").textContent = "I didn't hear anything. Tap the mic to try again.";
+  vqRec.onerror = e=>{
+    const msg = document.getElementById("vqMicMsg");
+    if(msg){
+      if(e.error==="not-allowed"||e.error==="service-not-allowed")
+        msg.textContent = "Microphone access was blocked. Allow the microphone for this site in your browser settings (iPhone: Settings → Safari → Microphone), or switch Mode to “Say it, then reveal.”";
+      else if(e.error==="no-speech") msg.textContent = "I didn't hear anything. Tap 🎤 to try again.";
+      else if(e.error!=="aborted") msg.textContent = "The microphone stopped (" + e.error + "). Tap 🎤 to try again.";
     }
-    vqShowMic(true);
   };
-  rec.onend = ()=>{ vq.listening=false; if((vq.finalText+vq.interim).trim()) vqFinish(); else vqShowMic(true); };
-  try{ rec.start(); vq.listening=true; vqShowMic(false); }
-  catch(e){ vqShowMic(true); }
+  vqRec.onend = ()=>{
+    vqState = "idle"; vq.listening = false; clearTimeout(vqWatch);
+    if(vqPending){ vqPending = false; vqStartRec(); return; }
+    if(!vq.graded && (vq.finalText+vq.interim).trim()) vqFinish(); else vqShowMic(true);
+  };
+  return vqRec;
+}
+function vqStartRec(){
+  const r = vqRecognizer(); if(!r) return;
+  if(vqState!=="idle"){ vqPending = true; try{ r.abort(); }catch(e){} return; }
+  vq.finalText=""; vq.interim="";
+  const box = document.getElementById("vqLive"); if(box) box.textContent = "Listening…";
+  try{
+    vqState = "starting"; r.start();
+    // If the browser silently refuses (iPhone does this when listening wasn't started by a tap), show the mic button.
+    clearTimeout(vqWatch);
+    vqWatch = setTimeout(()=>{ if(vqState==="starting"){ try{ r.abort(); }catch(e){} vqState="idle"; vqShowMic(true);
+      const msg=document.getElementById("vqMicMsg"); if(msg) msg.textContent="Tap 🎤 to answer."; } }, 2500);
+  }catch(e){ vqState = "idle"; vqShowMic(true); }
+}
+function vqStopListening(){
+  clearTimeout(vq.silenceT); clearTimeout(vqWatch); vqPending = false;
+  if(vqRec && vqState!=="idle"){ try{ vqRec.abort(); }catch(e){} }
+  vq.listening = false;
+}
+function vqListen(){
+  if(!SR) return;
+  if(window.speechSynthesis) window.speechSynthesis.cancel();
+  const msg = document.getElementById("vqMicMsg"); if(msg) msg.textContent = "";
+  vqStartRec();
 }
 function vqShowMic(idle){
   const b = document.getElementById("vqMic"), d = document.getElementById("vqDone");
@@ -2545,9 +2571,14 @@ function vqRenderQuestion(){
   document.getElementById("vqRepeat").onclick = ()=>{ vqStopListening(); vqShowMic(true); vqSay(q.say); };
   document.getElementById("vqSkip").onclick = ()=>{ vqStopListening(); stopSpeech(); vq.results.push({item, got:false, skipped:true}); vq.i++; vqRenderQuestion(); };
   if(mode==="listen"){
-    document.getElementById("vqMic").onclick = ()=>{ if(vq.listening) vqFinish(); else { window.speechSynthesis && window.speechSynthesis.cancel(); vqListen(); } };
+    document.getElementById("vqMic").onclick = ()=>{ if(vq.listening) vqFinish(); else vqListen(); };
     document.getElementById("vqDone").onclick = ()=>vqFinish();
-    vqSay(q.say, ()=>{ if(document.getElementById("vqMic") && !vq.graded) vqListen(); });
+    const auto = document.getElementById("vqAuto").checked;
+    vqSay(q.say, ()=>{
+      if(!document.getElementById("vqMic") || vq.graded) return;
+      if(auto) setTimeout(()=>{ if(!vq.graded) vqListen(); }, IS_IOS ? 350 : 100);
+      else { const msg=document.getElementById("vqMicMsg"); if(msg) msg.textContent = "Tap 🎤 when you're ready to answer."; }
+    });
   } else {
     document.getElementById("vqReveal").onclick = ()=>vqRenderResult(null);
     vqSay(q.say);
@@ -2610,8 +2641,13 @@ function vqSummary(){
     sup.textContent = "This browser can't listen to your answers, so the quiz uses “Say it, then reveal.” For the app to grade you, open the site in Safari (iPhone) or Chrome (Android/computer). If you opened it from the Home Screen icon, try it in Safari.";
     mode.value = "reveal"; mode.querySelector('option[value="listen"]').disabled = true;
   } else {
-    sup.textContent = "Tip: the first time, your browser will ask to use the microphone — tap Allow. Use a quiet spot for best results.";
+    sup.textContent = IS_IOS
+      ? "iPhone tip: tap 🎤 after each question is read, then answer. Tap Allow the first time Safari asks for the microphone. Use a quiet spot."
+      : "Tip: the first time, your browser will ask to use the microphone — tap Allow. Use a quiet spot for best results.";
   }
+  const autoBox = document.getElementById("vqAuto");
+  autoBox.checked = store.prep.vqAuto!==undefined ? store.prep.vqAuto : !IS_IOS; // iPhone: tap the mic each time (more reliable)
+  autoBox.addEventListener("change", ()=>{ store.prep.vqAuto = autoBox.checked; saveStore(); });
   const sync = ()=>{
     const c=document.getElementById("vqCategory").value;
     document.getElementById("vqDir").disabled = !["code400","miscCode","phonetic","mixed"].includes(c);
