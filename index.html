@@ -1099,7 +1099,7 @@ X X X X    X X X X    X X X X</pre>
     <div class="controls" id="quizSetup">
       <label>Category
         <select id="qzCategory">
-          <option value="mixed">Mixed</option>
+          <option value="mixed">All categories</option>
           <option value="verbatim">Verbatim Definitions</option>
           <option value="elements">Key Terms</option>
           <option value="crime">Crime Elements (statute & classification)</option>
@@ -1148,13 +1148,13 @@ X X X X    X X X X    X X X X</pre>
       </label>
       <label>Category
         <select id="vqCategory">
-          <option value="verbatim">Verbatim Definitions</option>
+          <option value="mixed">Entire week (all categories)</option>
+          <option value="verbatim" selected>Verbatim Definitions</option>
           <option value="crime">Crime Elements</option>
           <option value="elements">Key Terms</option>
           <option value="code400">400 Codes</option>
           <option value="miscCode">Other Radio Codes</option>
           <option value="phonetic">Phonetic Alphabet</option>
-          <option value="mixed">Mixed</option>
         </select>
       </label>
       <label>Codes &amp; phonetics
@@ -1169,12 +1169,20 @@ X X X X    X X X X    X X X X</pre>
       </label>
       <label>Questions
         <select id="vqCount">
+          <option value="9999">All items</option>
           <option value="5">5</option>
           <option value="10" selected>10</option>
           <option value="20">20</option>
         </select>
       </label>
+      <label>Order
+        <select id="vqOrder">
+          <option value="shuffle">Shuffled</option>
+          <option value="inorder">In order (like the study guide)</option>
+        </select>
+      </label>
       <button class="btn gold" id="vqStart">Start voice quiz</button>
+      <span class="progress-line" id="vqAvail" style="align-self:center;"></span>
     </div>
     <div id="vqArea"></div>
   </section>
@@ -1520,6 +1528,9 @@ function renderGuide(){
       h += groups.map(g=>`<h4>${escapeHtml(g)} Codes</h4>` + twoColTable(MISC_CODES.filter(c=>c.group===g).map(c=>[c.code,c.desc]), "Code", "Meaning", true)).join("");
       h += `<h4>Phonetic Alphabet</h4>` + twoColTable(PHONETICS.map(x=>[x.letter,x.word]), "Letter", "Phonetic", true);
     }
+    h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+      <button class="btn gold" data-weekvoice="${n}">🎤 Voice quiz: all of Week ${n}</button>
+      <button class="btn outline" data-weekquiz="${n}">Multiple-choice quiz: all of Week ${n}</button></div>`;
     if(n>1) h += `<div class="srcnote">You may also be tested on anything from previous weeks.</div>`;
     h += `</details>`;
     html += h;
@@ -1536,6 +1547,27 @@ function renderGuide(){
   };
 }
 document.getElementById("guideContent").addEventListener("click", e=>{
+  const wv = e.target.closest && e.target.closest("[data-weekvoice]");
+  if(wv){
+    document.querySelector('nav button[data-panel="voice"]').click();
+    document.getElementById("vqCategory").value = "mixed";
+    document.getElementById("vqWeekScope").value = "week-"+wv.dataset.weekvoice;
+    document.getElementById("vqCount").value = "9999";
+    document.getElementById("vqOrder").value = "inorder";
+    document.getElementById("vqCategory").dispatchEvent(new Event("change"));
+    document.getElementById("vqStart").click();
+    return;
+  }
+  const wq = e.target.closest && e.target.closest("[data-weekquiz]");
+  if(wq){
+    document.querySelector('nav button[data-panel="quiz"]').click();
+    document.getElementById("qzCategory").value = "mixed";
+    document.getElementById("qzWeekScope").value = "week-"+wq.dataset.weekquiz;
+    document.getElementById("qzCount").value = "9999";
+    document.getElementById("qzStart").click();
+    window.scrollTo({top:0, behavior:"smooth"});
+    return;
+  }
   const ex = e.target.closest && e.target.closest("#guideExpandAll");
   if(ex){
     const open = ex.dataset.open!=="1";
@@ -2304,6 +2336,11 @@ document.getElementById("resContent").addEventListener("change", e=>{
 /* =========================================================
    VOICE QUIZ (speech synthesis + speech recognition)
    ========================================================= */
+const VQ_CATS = ["verbatim","elements","crime","code400","miscCode","phonetic"]; // study-guide order
+function vqBase(){
+  const cat = document.getElementById("vqCategory").value, scope = document.getElementById("vqWeekScope").value;
+  return (cat==="mixed" ? VQ_CATS.flatMap(c=>buildPool(c)) : buildPool(cat)).filter(it=>weekMatches(it.weeks, scope));
+}
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let vq = {items:[], i:0, results:[], rec:null, listening:false, finalText:"", interim:"", silenceT:null, graded:null};
 
@@ -2575,15 +2612,20 @@ function vqSummary(){
   } else {
     sup.textContent = "Tip: the first time, your browser will ask to use the microphone — tap Allow. Use a quiet spot for best results.";
   }
-  const sync = ()=>{ const c=document.getElementById("vqCategory").value; document.getElementById("vqDir").disabled = !["code400","miscCode","phonetic","mixed"].includes(c); };
-  document.getElementById("vqCategory").addEventListener("change", sync); sync();
+  const sync = ()=>{
+    const c=document.getElementById("vqCategory").value;
+    document.getElementById("vqDir").disabled = !["code400","miscCode","phonetic","mixed"].includes(c);
+    const n = vqBase().length;
+    document.getElementById("vqAvail").textContent = n + " item" + (n===1?"":"s") + " in this scope";
+  };
+  ["vqCategory","vqWeekScope"].forEach(id=>document.getElementById(id).addEventListener("change", sync)); sync();
   document.getElementById("vqStart").addEventListener("click", ()=>{
     const cat = document.getElementById("vqCategory").value, dir = document.getElementById("vqDir").value;
     const scope = document.getElementById("vqWeekScope").value, n = Number(document.getElementById("vqCount").value);
-    let base = (cat==="mixed" ? ["verbatim","crime","elements","code400","miscCode","phonetic"].flatMap(c=>buildPool(c)) : buildPool(cat))
-      .filter(it=>weekMatches(it.weeks, scope));
+    const base = vqBase();
     if(!base.length){ document.getElementById("vqArea").innerHTML = `<p class="no-results">Nothing in that week scope for this category. Try a different week or category.</p>`; return; }
-    vq.items = pick(base, Math.min(n, base.length)).map(it=>{
+    const chosen = document.getElementById("vqOrder").value==="inorder" ? base.slice(0, Math.min(n, base.length)) : pick(base, Math.min(n, base.length));
+    vq.items = chosen.map(it=>{
       const shortCat = ["code400","miscCode","phonetic"].includes(it.category);
       const d = shortCat ? (dir==="both" ? (Math.random()<0.5?"fwd":"rev") : dir) : "fwd";
       return orient(it, d);
