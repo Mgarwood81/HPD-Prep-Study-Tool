@@ -2482,52 +2482,57 @@ function vqSay(text, done){
 // before the old one has fully closed, and it only lets a page start listening right after a tap.
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 let vqRec = null, vqState = "idle", vqPending = false, vqWatch = null;
-function vqRecognizer(){
-  if(vqRec || !SR) return vqRec;
-  vqRec = new SR();
-  vqRec.lang = "en-US"; vqRec.continuous = true; vqRec.interimResults = true;
-  vqRec.onstart = ()=>{ vqState = "listening"; clearTimeout(vqWatch); vq.listening = true; vqShowMic(false); };
-  vqRec.onresult = e=>{
+// A fresh recognizer for every answer. Events from an old one are ignored.
+function vqNewRecognizer(){
+  const r = new SR();
+  r.lang = "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onstart = ()=>{ if(r!==vqRec) return; vqState = "listening"; clearTimeout(vqWatch); vq.listening = true; vqShowMic(false); };
+  r.onresult = e=>{
+    if(r!==vqRec) return;
     let fin="", inter="";
-    for(let k=0;k<e.results.length;k++){ const r=e.results[k]; if(r.isFinal) fin+=r[0].transcript+" "; else inter+=r[0].transcript; }
+    for(let k=0;k<e.results.length;k++){ const x=e.results[k]; if(x.isFinal) fin+=x[0].transcript+" "; else inter+=x[0].transcript; }
     vq.finalText = fin; vq.interim = inter;
     const box = document.getElementById("vqLive"); if(box) box.textContent = (fin+inter).trim() || "…";
     const it = vq.items[vq.i], longAns = it && ["verbatim","elements","crime"].includes(it.category) && it.dir!=="rev";
     clearTimeout(vq.silenceT);
     vq.silenceT = setTimeout(()=>vqFinish(), longAns ? 3500 : 1800);
   };
-  vqRec.onerror = e=>{
+  r.onerror = e=>{
+    if(r!==vqRec) return;
     const msg = document.getElementById("vqMicMsg");
     if(msg){
       if(e.error==="not-allowed"||e.error==="service-not-allowed")
-        msg.textContent = "Microphone access was blocked. Allow the microphone for this site in your browser settings (iPhone: Settings → Safari → Microphone), or switch Mode to “Say it, then reveal.”";
+        msg.textContent = "Microphone access was blocked. Allow the microphone for this site (iPhone: Settings → Safari → Microphone), or switch Mode to “Say it, then reveal.”";
       else if(e.error==="no-speech") msg.textContent = "I didn't hear anything. Tap 🎤 to try again.";
       else if(e.error!=="aborted") msg.textContent = "The microphone stopped (" + e.error + "). Tap 🎤 to try again.";
     }
   };
-  vqRec.onend = ()=>{
+  r.onend = ()=>{
+    if(r!==vqRec) return;
     vqState = "idle"; vq.listening = false; clearTimeout(vqWatch);
     if(vqPending){ vqPending = false; vqStartRec(); return; }
     if(!vq.graded && (vq.finalText+vq.interim).trim()) vqFinish(); else vqShowMic(true);
   };
-  return vqRec;
+  return r;
 }
 function vqStartRec(){
-  const r = vqRecognizer(); if(!r) return;
-  if(vqState!=="idle"){ vqPending = true; try{ r.abort(); }catch(e){} return; }
+  if(!SR) return;
+  // Let the previous session close completely before opening a new one.
+  if(vqRec && vqState!=="idle"){ vqPending = true; try{ vqRec.stop(); }catch(e){} setTimeout(()=>{ if(vqPending){ vqState="idle"; vqPending=false; vqStartRec(); } }, 800); return; }
   vq.finalText=""; vq.interim="";
   const box = document.getElementById("vqLive"); if(box) box.textContent = "Listening…";
+  const r = vqNewRecognizer(); vqRec = r;
   try{
     vqState = "starting"; r.start();
-    // If the browser silently refuses (iPhone does this when listening wasn't started by a tap), show the mic button.
     clearTimeout(vqWatch);
-    vqWatch = setTimeout(()=>{ if(vqState==="starting"){ try{ r.abort(); }catch(e){} vqState="idle"; vqShowMic(true);
-      const msg=document.getElementById("vqMicMsg"); if(msg) msg.textContent="Tap 🎤 to answer."; } }, 2500);
+    vqWatch = setTimeout(()=>{ if(r===vqRec && vqState==="starting"){ try{ r.abort(); }catch(e){} vqState="idle"; vqShowMic(true);
+      const msg=document.getElementById("vqMicMsg"); if(msg) msg.textContent="Tap 🎤 to answer."; } }, 3000);
   }catch(e){ vqState = "idle"; vqShowMic(true); }
 }
-function vqStopListening(){
+// Graceful stop (used after you finish answering). hard=true discards the session (skip, leaving the tab).
+function vqStopListening(hard){
   clearTimeout(vq.silenceT); clearTimeout(vqWatch); vqPending = false;
-  if(vqRec && vqState!=="idle"){ try{ vqRec.abort(); }catch(e){} }
+  if(vqRec && vqState!=="idle"){ const r = vqRec; try{ hard ? r.abort() : r.stop(); }catch(e){} vqRec = null; vqState = "idle"; }
   vq.listening = false;
 }
 function vqListen(){
@@ -2569,7 +2574,7 @@ function vqRenderQuestion(){
     <div id="vqResult"></div>
   </div>`;
   document.getElementById("vqRepeat").onclick = ()=>{ vqStopListening(); vqShowMic(true); vqSay(q.say); };
-  document.getElementById("vqSkip").onclick = ()=>{ vqStopListening(); stopSpeech(); vq.results.push({item, got:false, skipped:true}); vq.i++; vqRenderQuestion(); };
+  document.getElementById("vqSkip").onclick = ()=>{ vqStopListening(true); stopSpeech(); vq.results.push({item, got:false, skipped:true}); vq.i++; vqRenderQuestion(); };
   if(mode==="listen"){
     document.getElementById("vqMic").onclick = ()=>{ if(vq.listening) vqFinish(); else vqListen(); };
     document.getElementById("vqDone").onclick = ()=>vqFinish();
@@ -2670,7 +2675,7 @@ function vqSummary(){
     vqRenderQuestion();
     document.getElementById("vqArea").scrollIntoView({behavior:"smooth", block:"start"});
   });
-  document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{ if(b.dataset.panel!=="voice") vqStopListening(); }));
+  document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{ if(b.dataset.panel!=="voice") vqStopListening(true); }));
 })();
 
 /* =========================================================
