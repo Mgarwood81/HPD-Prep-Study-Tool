@@ -1136,16 +1136,18 @@ X X X X    X X X X    X X X X</pre>
   <section id="voice" class="panel">
     <h2 class="section-title">Voice Quiz</h2>
     <div class="intro-box">
-      The app <strong>reads each question out loud</strong> and you answer out loud, like an inspection. In <strong>Speak my answer</strong> mode the app listens and grades you: verbatims are checked word-for-word (missed words show in red), crime elements are checked element by element plus the classification, and it checks that you opened and closed with “Sir” or “Ma’am.” In <strong>Say it, then reveal</strong> mode you answer out loud, tap Reveal, and grade yourself.
+      The app <strong>reads each question out loud</strong> and you answer out loud, like an inspection. In <strong>Speak my answer</strong> mode the app listens and grades you: verbatims are checked word-for-word (missed words show in red), crime elements are checked element by element plus the classification, and it checks that you opened and closed with “Sir” or “Ma’am.” <strong>Keyboard dictation</strong> works the same way but uses your phone's own dictation (tap 🎤 on the keyboard) — the most reliable choice on iPhone. In <strong>Say it, then reveal</strong> mode you answer out loud, tap Reveal, and grade yourself.
     </div>
     <div class="disclaimer" id="vqSupport"></div>
     <div class="controls" id="vqSetup">
       <label>Mode
         <select id="vqMode">
+          <option value="dictate">Speak with keyboard dictation (best on iPhone)</option>
           <option value="listen">Speak my answer (app listens)</option>
           <option value="reveal">Say it, then reveal</option>
         </select>
       </label>
+      <label class="chip" style="align-self:flex-end;"><input type="checkbox" id="vqTTS" checked> Read questions aloud</label>
       <label>Category
         <select id="vqCategory">
           <option value="mixed">Entire week (all categories)</option>
@@ -2486,7 +2488,11 @@ let vqRec = null, vqState = "idle", vqPending = false, vqWatch = null;
 function vqNewRecognizer(){
   const r = new SR();
   r.lang = "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-  r.onstart = ()=>{ if(r!==vqRec) return; vqState = "listening"; clearTimeout(vqWatch); vq.listening = true; vqShowMic(false); };
+  r.onstart = ()=>{ if(r!==vqRec) return; vqState = "listening"; clearTimeout(vqWatch); vq.listening = true; vqShowMic(false);
+    vqWatch = setTimeout(()=>{ if(r===vqRec && vqState==="listening" && !(vq.finalText+vq.interim).trim()){
+      const msg=document.getElementById("vqMicMsg");
+      if(msg) msg.textContent = IS_IOS ? "Not hearing anything? iPhone sometimes blocks the mic here — switch Mode to “Speak with keyboard dictation.”" : "Not hearing anything yet — check your microphone.";
+    } }, 7000); };
   r.onresult = e=>{
     if(r!==vqRec) return;
     let fin="", inter="";
@@ -2567,26 +2573,40 @@ function vqRenderQuestion(){
     <div class="qtext">${escapeHtml(q.text)}</div>
     <div class="card-actions" style="justify-content:flex-start;">
       <button class="btn outline" id="vqRepeat">🔁 Repeat question</button>
-      ${mode==="listen" ? `<button class="btn gold" id="vqMic">🎤 Tap to answer</button><button class="btn outline" id="vqDone" style="display:none;">Done</button>` : `<button class="btn gold" id="vqReveal">Reveal answer</button>`}
+      ${mode==="listen" ? `<button class="btn gold" id="vqMic">🎤 Tap to answer</button><button class="btn outline" id="vqDone" style="display:none;">Done</button>` : mode==="dictate" ? "" : `<button class="btn gold" id="vqReveal">Reveal answer</button>`}
       <button class="btn outline" id="vqSkip">Skip</button>
     </div>
     ${mode==="listen" ? `<div class="vq-live" id="vqLive">Say your answer after the question is read. Start with “Sir” or “Ma’am.”</div><div class="note" id="vqMicMsg"></div>` : ""}
+    ${mode==="dictate" ? `<div id="vqDictBox"><textarea id="vqText" rows="4" autocapitalize="sentences" placeholder="Tap here, then tap 🎤 on your keyboard and speak your answer. Start with “Sir” or “Ma’am.”" style="width:100%;font-family:Arial,sans-serif;font-size:16px;padding:10px;border:1px solid var(--border);border-radius:8px;margin-top:10px;"></textarea>
+      <div class="card-actions" style="justify-content:flex-start;"><button class="btn gold" id="vqGradeBtn">Grade my answer</button></div>
+      <div class="note">On iPhone: tap the box, then the 🎤 at the bottom of the keyboard. Tap the keyboard 🎤 again (or Done) when you finish. You can also type.</div></div>` : ""}
     <div id="vqResult"></div>
   </div>`;
   document.getElementById("vqRepeat").onclick = ()=>{ vqStopListening(); vqShowMic(true); vqSay(q.say); };
   document.getElementById("vqSkip").onclick = ()=>{ vqStopListening(true); stopSpeech(); vq.results.push({item, got:false, skipped:true}); vq.i++; vqRenderQuestion(); };
+  const speakQ = (cb)=>{ if(document.getElementById("vqTTS").checked) vqSay(q.say, cb); else if(cb) cb(); };
+  if(mode==="dictate"){
+    document.getElementById("vqRepeat").onclick = ()=>vqSay(q.say);
+    document.getElementById("vqGradeBtn").onclick = ()=>{
+      const said = document.getElementById("vqText").value.trim();
+      if(!said){ document.getElementById("vqText").focus(); return; }
+      stopSpeech(); vq.graded = vqGrade(item, said); vqRenderResult(said);
+    };
+    speakQ();
+    return;
+  }
   if(mode==="listen"){
     document.getElementById("vqMic").onclick = ()=>{ if(vq.listening) vqFinish(); else vqListen(); };
     document.getElementById("vqDone").onclick = ()=>vqFinish();
     const auto = document.getElementById("vqAuto").checked;
-    vqSay(q.say, ()=>{
+    speakQ(()=>{
       if(!document.getElementById("vqMic") || vq.graded) return;
       if(auto) setTimeout(()=>{ if(!vq.graded) vqListen(); }, IS_IOS ? 350 : 100);
       else { const msg=document.getElementById("vqMicMsg"); if(msg) msg.textContent = "Tap 🎤 when you're ready to answer."; }
     });
   } else {
     document.getElementById("vqReveal").onclick = ()=>vqRenderResult(null);
-    vqSay(q.say);
+    speakQ();
   }
 }
 
@@ -2617,7 +2637,13 @@ function vqRenderResult(said){
   document.getElementById("vqGot").onclick = ()=>next(true);
   document.getElementById("vqMiss").onclick = ()=>next(false);
   const rt = document.getElementById("vqRetry");
-  if(rt) rt.onclick = ()=>{ vq.graded=null; box.innerHTML=""; const m=document.getElementById("vqMic"); if(m) m.style.display=""; vqListen(); };
+  const gb = document.getElementById("vqGradeBtn"); if(gb) gb.style.display="none";
+  if(rt) rt.onclick = ()=>{
+    vq.graded=null; box.innerHTML="";
+    const t=document.getElementById("vqText");
+    if(t){ t.value=""; if(gb) gb.style.display=""; t.focus(); return; }
+    const m=document.getElementById("vqMic"); if(m) m.style.display=""; vqListen();
+  };
   stopSpeech();
 }
 
@@ -2643,13 +2669,19 @@ function vqSummary(){
   if(!TTS_OK){
     sup.textContent = "This browser can't read questions aloud. Questions will show on screen only.";
   } else if(!SR){
-    sup.textContent = "This browser can't listen to your answers, so the quiz uses “Say it, then reveal.” For the app to grade you, open the site in Safari (iPhone) or Chrome (Android/computer). If you opened it from the Home Screen icon, try it in Safari.";
-    mode.value = "reveal"; mode.querySelector('option[value="listen"]').disabled = true;
+    sup.textContent = "This browser can't listen directly, so use “Speak with keyboard dictation”: tap the answer box, tap 🎤 on your keyboard and speak — the app grades what's typed.";
+    mode.querySelector('option[value="listen"]').disabled = true;
   } else {
     sup.textContent = IS_IOS
-      ? "iPhone tip: tap 🎤 after each question is read, then answer. Tap Allow the first time Safari asks for the microphone. Use a quiet spot."
+      ? "iPhone: use “Speak with keyboard dictation” — after the question is read, tap the answer box, tap 🎤 on your keyboard, speak, then tap Grade. (Safari's built-in listening often stops working after the first question on iPhone.)"
       : "Tip: the first time, your browser will ask to use the microphone — tap Allow. Use a quiet spot for best results.";
   }
+  if(store.prep.vqMode && !mode.querySelector(`option[value="${store.prep.vqMode}"]`).disabled) mode.value = store.prep.vqMode;
+  else if(IS_IOS || !SR) mode.value = "dictate";
+  mode.addEventListener("change", ()=>{ store.prep.vqMode = mode.value; saveStore(); });
+  const ttsBox = document.getElementById("vqTTS");
+  ttsBox.checked = store.prep.vqTTS!==false;
+  ttsBox.addEventListener("change", ()=>{ store.prep.vqTTS = ttsBox.checked; saveStore(); });
   const autoBox = document.getElementById("vqAuto");
   autoBox.checked = store.prep.vqAuto!==undefined ? store.prep.vqAuto : !IS_IOS; // iPhone: tap the mic each time (more reliable)
   autoBox.addEventListener("change", ()=>{ store.prep.vqAuto = autoBox.checked; saveStore(); });
